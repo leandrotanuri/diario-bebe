@@ -1,7 +1,7 @@
 /* Service Worker — Mamei
    Cache do "app shell" para funcionar offline e ser instalável.
    Suba a versão (CACHE) sempre que mudar os arquivos, pra forçar atualização. */
-const CACHE = "mamei-v12";
+const CACHE = "mamei-v13";
 const SHELL = [
   "./",
   "./index.html",
@@ -33,6 +33,8 @@ self.addEventListener("fetch", (e) => {
   // Só cuidamos do nosso próprio site. Firebase/Google (sync) passa direto pra rede.
   if (url.origin !== self.location.origin) return;
   if (e.request.method !== "GET") return;
+  // O site de divulgação (/site/) não faz parte do app: vai direto pra rede.
+  if (url.pathname.startsWith(new URL("./site/", self.location).pathname)) return;
 
   // Navegação: network-first (pega versão nova quando online), cai pro cache offline.
   if (e.request.mode === "navigate") {
