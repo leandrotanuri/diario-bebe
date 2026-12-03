@@ -322,6 +322,23 @@
   .linkbox button{font-size:13.5px; font-weight:800; padding:10px 14px; border-radius:12px; border:0; background:var(--lavInk); color:var(--lav); flex:none}
   .sum{display:grid; grid-template-columns:1fr 1fr; gap:14px 12px}
   .sum .v{font-size:19px; font-weight:900}
+  /* ---------- Resumo (gráficos) ---------- */
+  .rs-big{display:grid; grid-template-columns:repeat(3,1fr); gap:8px}
+  .rs-tile{border-radius:20px; padding:12px 8px; display:flex; flex-direction:column; align-items:center; gap:1px; text-align:center}
+  .rs-tile .e{font-size:20px} .rs-tile b{font-size:22px; font-weight:900; line-height:1.15} .rs-tile span:last-child{font-size:12px; font-weight:800; opacity:.85}
+  .rs-card{gap:10px}
+  .rs-avg{font-size:12.5px} .rs-avg b{font-size:14px}
+  .rs-note{font-size:12px; font-weight:600}
+  .rs-strip{position:relative; height:40px; border-radius:10px; background:var(--card2); overflow:hidden}
+  .rs-strip i{position:absolute; top:5px; bottom:5px} .rs-strip i.s{background:var(--lavInk); border-radius:5px}
+  .rs-strip i.f{width:4px; margin-left:-2px; top:0; bottom:0; background:var(--peaInk); border-radius:2px}
+  .rs-strip u{position:absolute; top:0; bottom:0; width:1px; background:var(--line)}
+  .rs-ticks{position:relative; height:14px; font-size:11px; font-weight:800; color:var(--ink2)}
+  .rs-ticks span{position:absolute; transform:translateX(-50%); white-space:nowrap} .rs-ticks span:last-child{transform:translateX(-100%)}
+  .rs-det{gap:14px}
+  .rs-h{font-size:14px; font-weight:900; margin-bottom:4px}
+  .rs-row{display:flex; justify-content:space-between; gap:10px; padding:6px 0; border-top:1px solid var(--line); font-size:14px; font-weight:700; color:var(--ink2)}
+  .rs-row b{color:var(--ink); font-weight:900; white-space:nowrap}
   .ios li{display:flex; gap:10px; margin-bottom:10px; font-size:14.5px; font-weight:600}
   .ios .n{width:24px; height:24px; border-radius:50%; background:var(--lavInk); color:var(--lav); display:grid; place-items:center; font-size:13px; font-weight:900; flex:none}
 
@@ -1328,35 +1345,103 @@ SHEETS.medidas=function(){
 };
 SHEETS.resumo=function(){
   var now=Date.now(), d=ageDays(), birthT=S.cfg.birth? new Date(S.cfg.birth+"T00:00:00").getTime() : null;
-  var rDays= S.range==="1"?1 : S.range==="7"?7 : Math.max(1,(d||0)+1);
-  var start= S.range==="tudo" && birthT? birthT : now-rDays*D;
+  var rg=S.range==="tudo" && !birthT? "30" : S.range;
+  var rDays= rg==="1"?1 : rg==="7"?7 : rg==="30"?30 : Math.max(1,(d||0)+1);
+  var start= rg==="tudo"? birthT : now-rDays*D;
   ensureHistory(start);
-  var ev=inRange(start, now+1);
+  var all=allEvents(), ev=inRange(start, now+1);
   var F=ev.filter(function(e){ return e.type==="feed"; }).sort(function(a,b){ return a.ts-b.ts; });
   var P=F.filter(function(e){ return K(e)==="peito" && e.endTs; }), Bt=F.filter(function(e){ return K(e)==="mamadeira"; });
-  var Sl=ev.filter(function(e){ return e.type==="sleep"; });
+  var Sl=all.filter(function(e){ return e.type==="sleep" && sleepEnd(e,now)>start && e.ts<now; });
   var gaps=[]; for(var i=1;i<F.length;i++){ var g=F[i].ts-F[i-1].ts; if(g<=6*H) gaps.push(g); }
   var pee=ev.filter(function(e){ return e.type==="pee"; }).length, poop=ev.filter(function(e){ return e.type==="poop"; }).length;
   var ms=allMeasures().filter(function(e){ return e.weight!=null; }), lw=ms[ms.length-1], minw=ms.reduce(function(a,x){ return !a||x.weight<a.weight? x : a; }, null);
   var gain= lw&&minw&&lw.ts-minw.ts>D? Math.round((lw.weight-minw.weight)*1000/((lw.ts-minw.ts)/D)) : null;
   var sum=function(a,f){ return a.reduce(function(s,x){ return s+f(x); },0); };
-  var rows=[
-    ["Mamadas por dia", nf(F.length/rDays,1), "pea"],
-    ["Duração média no peito", P.length? dur(sum(P,function(e){ return feedMs(e,now); })/P.length) : "—", "pea"],
-    ["Intervalo médio", gaps.length? dur(sum(gaps,function(x){return x;})/gaps.length) : "—", "pea"],
-    ["Mamadeira por dia", Math.round(sum(Bt,function(e){ return e.ml||0; })/rDays)+" ml", "pea"],
-    ["Sono por dia", dur(sum(Sl,function(e){ return Math.min(sleepEnd(e,now),now)-Math.max(e.ts,start); })/rDays), "lav"],
-    ["Maior bloco de sono", dur(Sl.reduce(function(a,e){ return Math.max(a,sleepEnd(e,now)-e.ts); },0)), "lav"],
-    ["Xixi por dia", nf(pee/rDays,1), "min"], ["Cocô por dia", nf(poop/rDays,1), "but"],
-    ["Peso atual", lw? nf(lw.weight,2)+" kg" : "—", ""],
-    [minw&&birthT? "Ganho desde o dia "+Math.round((minw.ts-birthT)/D) : "Ganho de peso", gain!=null? (gain>=0?"+":"")+gain+" g/dia" : "—", ""]
-  ];
+  var over=function(e,a,b){ return Math.max(0, Math.min(sleepEnd(e,now),b,now)-Math.max(e.ts,a)); };
+  var sMs=sum(Sl,function(e){ return over(e,start,now); }), nightMs=sum(Sl,function(e){ return (e.night!=null?e.night:isNight(e.ts))? over(e,start,now) : 0; });
+  var mlTot=sum(Bt,function(e){ return e.ml||0; });
+  var per= rDays===1? "" : " por dia";
+  var lbl= rg==="1"?"últimas 24 horas" : rg==="7"?"últimos 7 dias" : rg==="30"?"últimos 30 dias" : "desde o nascimento";
+
+  // números grandes (o que importa primeiro)
+  var big='<div class="rs-big">'
+    +rsBig("🍼", rDays===1? String(F.length) : nf(F.length/rDays,1), rDays===1?"mamadas":"mamadas/dia", "pea")
+    +rsBig("😴", dur(sMs/rDays), rDays===1?"de sono":"sono/dia", "lav")
+    +rsBig("🧷", rDays===1? String(pee+poop) : nf((pee+poop)/rDays,1), rDays===1?"fraldas":"fraldas/dia", "min")+'</div>';
+
+  // gráfico
+  var chart='';
+  if(rg==="1"){
+    chart='<div class="card rs-card"><div class="card-t">Como foram as últimas 24 h</div>'+rsDayStrip(all, now-D, now, now)
+      +'<div class="legend"><span><i style="width:10px;height:10px;border-radius:3px;background:var(--lavInk)"></i>dormindo</span><span><i style="width:3px;height:10px;border-radius:2px;background:var(--peaInk)"></i>mamada</span></div></div>';
+  } else {
+    var mid=sod(now), buckets=[], nB, week=false, wd0;
+    var firstDay=sod(start); var nDays=Math.round((mid-firstDay)/D)+1; if(rg==="7") nDays=7; if(rg==="30") nDays=30;
+    if(nDays>35){ week=true; }
+    if(!week){ for(var k=nDays-1;k>=0;k--){ var ds=dayStart(mid,k), de=dayStart(mid,k-1), dd=new Date(ds);
+        buckets.push({a:ds, b:Math.min(de,now), lb: nDays<=7? (k===0?"hoje":WD[dd.getDay()]) : (k===0?"hoje":String(dd.getDate())), partial:k===0, days:1}); } }
+    else { for(var w=firstDay; w<=mid; w+=7*D){ var we=Math.min(w+7*D, now); buckets.push({a:w, b:we, lb:"", days:Math.max(1/24,(we-w)/D), partial:we-w<7*D-H}); }
+      buckets.forEach(function(b,ix){ b.lb= birthT? String(Math.round((b.a-birthT)/(7*D))+1) : String(ix+1); }); }
+    buckets.forEach(function(b){
+      b.s=sum(Sl,function(e){ return over(e,b.a,b.b); })/b.days;
+      b.f=all.filter(function(e){ return e.type==="feed" && e.ts>=b.a && e.ts<b.b; }).length/b.days;
+    });
+    var note= week? '<div class="cap rs-note">Cada barra é uma semana de vida (média por dia).</div>' : (nDays<=7? '<div class="cap rs-note">A barra clarinha é hoje, que ainda não acabou.</div>' : '');
+    chart='<div class="card rs-card"><div class="between"><div class="card-t">😴 Sono por dia</div><div class="cap rs-avg">média <b class="t-lav">'+dur(sMs/rDays)+'</b></div></div>'
+      +rsBars(buckets, "s", function(v){ return v>=H? Math.floor(v/H)+"h"+(Math.round(v%H/M)>=30?"½":"") : Math.round(v/M)+"m"; }, "lav", sMs/rDays, function(v){ return Math.round(v/H)+"h"; })+'</div>'
+      +'<div class="card rs-card"><div class="between"><div class="card-t">🍼 Mamadas por dia</div><div class="cap rs-avg">média <b class="t-pea">'+nf(F.length/rDays,1)+'</b></div></div>'
+      +rsBars(buckets, "f", function(v){ return String(Math.round(v)); }, "pea", F.length/rDays, function(v){ return String(Math.round(v)); })+note+'</div>';
+  }
+
+  // detalhes por assunto
+  var sec=function(t,rows){ rows=rows.filter(function(r){ return r; }); return rows.length? '<div class="rs-sec"><div class="rs-h">'+t+'</div>'+rows.map(function(r){ return '<div class="rs-row"><span>'+esc(r[0])+'</span><b>'+esc(r[1])+'</b></div>'; }).join("")+'</div>' : ""; };
+  var det=sec("🍼 Mamadas",[
+      ["Mamadas"+per, rDays===1? String(F.length) : nf(F.length/rDays,1)],
+      P.length? ["Tempo médio no peito", dur(sum(P,function(e){ return feedMs(e,now); })/P.length)] : null,
+      gaps.length? ["Intervalo médio entre mamadas", dur(sum(gaps,function(x){return x;})/gaps.length)] : null,
+      mlTot? ["Mamadeira"+per, Math.round(mlTot/rDays)+" ml"] : null ])
+    +sec("😴 Sono",[
+      ["Sono"+per, dur(sMs/rDays)],
+      sMs? ["À noite · de dia", dur(nightMs/rDays)+" · "+dur((sMs-nightMs)/rDays)] : null,
+      ["Maior bloco de sono", dur(Sl.reduce(function(a,e){ return Math.max(a,over(e,start,now)); },0))] ])
+    +sec("🧷 Fraldas",[ ["Xixi"+per, rDays===1? String(pee) : nf(pee/rDays,1)], ["Cocô"+per, rDays===1? String(poop) : nf(poop/rDays,1)] ])
+    +(lw? sec("⚖️ Peso",[ ["Peso atual", nf(lw.weight,2)+" kg"], gain!=null? [minw&&birthT? "Ganho desde o dia "+Math.round((minw.ts-birthT)/D) : "Ganho de peso", (gain>=0?"+":"")+gain+" g/dia"] : null ]) : "");
+
   S.arg.report={start:start, end:now};
-  return seg([["1","24 horas"],["7","7 dias"],["tudo","Desde o nascimento"]], S.range, "range", "sm")
-    +'<div class="card"><div class="cap" style="font-size:13px">'+esc(babyName())+(d!=null?" · "+ageShort(d):"")+' · '+(S.range==="1"?"últimas 24 h":S.range==="7"?"últimos 7 dias":"desde o nascimento")+'</div>'
-    +'<div class="sum">'+rows.map(function(r){ return '<div class="col"><span class="cap" style="font-size:12px">'+esc(r[0])+'</span><span class="v '+(r[2]?"t-"+r[2]:"")+'">'+esc(r[1])+'</span></div>'; }).join("")+'</div></div>'
+  return seg([["1","24h"],["7","7 dias"],["30","30 dias"],["tudo","Tudo"]], rg, "range", "sm")
+    +'<div class="cap" style="font-size:13px;padding:0 4px">'+esc(babyName())+(d!=null?" · "+ageShort(d):"")+' · '+lbl+'</div>'
+    +big+chart+'<div class="card rs-det">'+det+'</div>'
     +'<div class="btns"><button class="btn lav" data-a="shareReport">'+ic("share",18)+' Compartilhar</button><button class="btn gray" data-a="printReport" style="color:var(--ink)">Imprimir / PDF</button></div>';
 };
+function rsBig(e,v,l,c){ return '<div class="rs-tile c-'+c+'"><span class="e">'+e+'</span><b>'+esc(v)+'</b><span>'+esc(l)+'</span></div>'; }
+// faixa do dia: blocos de sono + risquinhos de mamada, com horas marcadas
+function rsDayStrip(all,a,b,now){
+  var bl='', span=b-a, pct=function(t){ return ((t-a)/span*100).toFixed(2)+"%"; };
+  all.forEach(function(e){
+    if(e.type==="sleep"){ var x=Math.max(e.ts,a), y=Math.min(sleepEnd(e,now),b); if(y>x) bl+='<i class="s" style="left:'+pct(x)+';width:'+((y-x)/span*100).toFixed(2)+'%"></i>'; }
+    else if(e.type==="feed" && e.ts>=a && e.ts<b) bl+='<i class="f" style="left:'+pct(e.ts)+'"></i>';
+  });
+  var ticks='', grid='', t0=new Date(a); t0.setMinutes(0,0,0); t0=t0.getTime()+H;
+  for(var t=t0; t<b; t+=H){ var h=new Date(t).getHours(); if(h%6===0 && b-t>2.5*H){ grid+='<u style="left:'+pct(t)+'"></u>'; ticks+='<span style="left:'+pct(t)+'">'+(h===0?"0h":h+"h")+'</span>'; } }
+  return '<div class="rs-strip">'+grid+bl+'</div><div class="rs-ticks">'+ticks+'<span style="left:100%">agora</span></div>';
+}
+// barras verticais simples (uma série); rótulo em cada barra quando cabe, senão linha da média
+function rsBars(bk,key,fmt,c,avg,axisFmt){
+  var n=bk.length, W=340, Hh=130, T=18, Bm=20, L=n>8?24:4, R=4, ih=Hh-T-Bm, iw=W-L-R;
+  var mx=Math.max(avg||0, bk.reduce(function(a,x){ return Math.max(a,x[key]); },0))||1;
+  var gap=n>20?2:n>8?3:8, bw=(iw-gap*(n-1))/n, Y=function(v){ return T+ih-(v/mx)*ih; }, svg='';
+  svg+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+(T+ih)+'" y2="'+(T+ih)+'" stroke="var(--line)"/>';
+  if(n>8){ [mx/2,mx].forEach(function(v){ svg+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'" stroke="var(--line)"/><text x="'+(L-4)+'" y="'+(Y(v)+3.5).toFixed(1)+'" text-anchor="end" fill="var(--ink2)" style="font:700 9.5px Nunito,sans-serif">'+axisFmt(v)+'</text>'; }); }
+  bk.forEach(function(b,ix){ var x=L+ix*(bw+gap), v=b[key], y=Y(v), h=T+ih-y;
+    svg+='<rect x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+Math.max(h,v>0?2:0).toFixed(1)+'" rx="'+Math.min(4,bw/2).toFixed(1)+'" fill="var(--'+c+'Ink)" opacity="'+(b.partial?.35:1)+'"><title>'+esc(b.lb)+': '+fmt(v)+'</title></rect>';
+    if(n<=8) svg+='<text x="'+(x+bw/2).toFixed(1)+'" y="'+(y-5).toFixed(1)+'" text-anchor="middle" fill="var(--ink)" style="font:800 11.5px Nunito,sans-serif">'+fmt(v)+'</text>';
+    var showLb= n<=8 || ix===n-1 || (n>20? (n-1-ix)%5===0 : (n-1-ix)%2===0);
+    if(showLb) svg+='<text x="'+(n>8 && ix===n-1? x+bw : x+bw/2).toFixed(1)+'" y="'+(Hh-5)+'" text-anchor="'+(n>8 && ix===n-1?"end":"middle")+'" fill="var(--ink2)" style="font:800 10px Nunito,sans-serif">'+esc(b.lb)+'</text>';
+  });
+  if(n>8 && avg) svg+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(avg).toFixed(1)+'" y2="'+Y(avg).toFixed(1)+'" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 3" opacity=".7"/>';
+  return '<div class="chart"><svg viewBox="0 0 '+W+' '+Hh+'" role="img" aria-label="Gráfico de barras">'+svg+'</svg></div>'+(n>8?'<div class="cap rs-note">Tracejado = média do período.</div>':'');
+}
 SHEETS.evento=function(){
   var e=findEv(S.arg.id); if(!e) return null;
   var both=S.arg.both, v=evView(both? both : e), k=K(e), sess=(e.type==="feed"&&k==="peito")||e.type==="sleep";
