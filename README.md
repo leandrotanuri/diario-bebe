@@ -58,6 +58,26 @@ service cloud.firestore {
 }
 ```
 
+### Leads do quiz do site (`site/comecar/`)
+
+O quiz de boas-vindas salva cada lead na coleção `leads`. Acrescente este bloco **dentro** de
+`match /databases/{database}/documents { ... }`, logo abaixo do bloco de `families`, e clique **Publicar**:
+
+```
+    // Quiz do site: qualquer visitante (login anônimo) só pode CRIAR um lead.
+    // Ninguém lê, edita ou apaga pelo site. Você vê os leads no Console (Firestore > leads).
+    match /leads/{id} {
+      allow create: if request.auth != null
+        && request.resource.data.email is string
+        && request.resource.data.email.size() < 120
+        && request.resource.data.consentimento == true
+        && request.resource.data.keys().size() < 25;
+      allow read, update, delete: if false;
+    }
+```
+
+Pra exportar: Console → Firestore → `leads`. (Se quiser planilha automática, dá pra ligar depois.)
+
 Como funciona a privacidade: cada casal tem uma **família** com um `id` aleatório
 que fica no link (`...#f=fam-xxxxxxxx`). Só quem tem o link entra naquela família.
 Ninguém adivinha o id de outra família. (Dá pra deixar mais forte depois — ver "Próximos passos".)
