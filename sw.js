@@ -1,7 +1,7 @@
 /* Service Worker — Mamei
    Cache do "app shell" para funcionar offline e ser instalável.
    Suba a versão (CACHE) sempre que mudar os arquivos, pra forçar atualização. */
-const CACHE = "mamei-v18";
+const CACHE = "mamei-v19";
 const SHELL = [
   "./app/",
   "./app/index.html",

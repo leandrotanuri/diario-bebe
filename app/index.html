@@ -164,15 +164,15 @@
   .li .r{text-align:right; flex:none} .li .r b{display:block; font-size:14px; font-weight:800} .li .r small{font-size:12px; font-weight:600; color:var(--ink2)}
   .paywall{position:fixed;inset:0;z-index:95;background:var(--bg);overflow-y:auto;padding:max(28px,env(safe-area-inset-top)) 20px max(28px,env(safe-area-inset-bottom));display:flex;justify-content:center}
   .paywall[hidden]{display:none}
-  .pw{max-width:420px;width:100%;display:flex;flex-direction:column;gap:14px}
-  .pw h2{font-size:26px;font-weight:900;line-height:1.15;margin:6px 0 0}
-  .pw .opt{display:flex;flex-direction:column;gap:2px;border-radius:20px;padding:16px 18px;border:2px solid var(--line);background:var(--card);text-decoration:none;color:var(--ink)}
-  .pw .opt.hot{border-color:var(--lavInk)}
-  .pw .opt b{font-size:20px;font-weight:900}
-  .pw .opt span{font-size:13.5px;font-weight:700;color:var(--ink2)}
-  .pw .opt .go{margin-top:10px;align-self:stretch;text-align:center;font-size:15px;color:var(--bg)}
-  .pw .opt .go.min{color:var(--min)}
-  .pw ul{margin:0;padding:0 0 0 2px;list-style:none;display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:14.5px}
+  .paybox{max-width:420px;width:100%;display:flex;flex-direction:column;gap:14px}
+  .paybox h2{font-size:26px;font-weight:900;line-height:1.15;margin:6px 0 0}
+  .paybox .opt{display:flex;flex-direction:column;gap:2px;border-radius:20px;padding:16px 18px;border:2px solid var(--line);background:var(--card);text-decoration:none;color:var(--ink)}
+  .paybox .opt.hot{border-color:var(--lavInk)}
+  .paybox .opt b{font-size:20px;font-weight:900}
+  .paybox .opt span{font-size:13.5px;font-weight:700;color:var(--ink2)}
+  .paybox .opt .go{margin-top:10px;align-self:stretch;text-align:center;font-size:15px;color:var(--bg)}
+  .paybox .opt .go.min{color:var(--min)}
+  .paybox ul{margin:0;padding:0 0 0 2px;list-style:none;display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:14.5px}
   .banner{border-radius:18px; padding:12px 14px; font-size:13.5px; font-weight:700; display:flex; align-items:center; gap:10px; line-height:1.4}
   .banner button{margin-left:auto; flex:none; border:0; border-radius:12px; padding:8px 12px; font-weight:800; font-size:13px; background:var(--lavInk); color:var(--lav)}
   .empty{text-align:center; padding:26px 10px; color:var(--ink2); font-weight:700}
@@ -2038,7 +2038,7 @@ function renderPaywall(){
   var st=billState();
   if(st.s!=="fim"){ el.hidden=true; document.body.classList.remove("pw-lock"); return; }
   el.hidden=false;
-  el.innerHTML='<div class="pw"><div style="font-size:44px">🌙</div>'
+  el.innerHTML='<div class="paybox"><div style="font-size:44px">🌙</div>'
     +'<h2>'+(st.renew? "Seu ano de Mamei acabou" : "Seus 7 dias grátis acabaram")+'</h2>'
     +'<div class="muted" style="font-weight:600;line-height:1.5">Tá tudo guardado: o diário'+(S.cfg.name? " do "+esc(S.cfg.name):"")+', os gráficos e a família. Assine pra continuar registrando.</div>'
     +'<ul><li>✓ Mamadas, sono e fraldas com um toque</li><li>✓ Família toda no mesmo diário</li><li>✓ Lembretes, gráficos e relatório pro pediatra</li><li>✓ Calma, dicas do dia e curvas da OMS</li></ul>'
