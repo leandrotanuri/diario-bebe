@@ -86,6 +86,8 @@ O servidor dos lembretes e o robô de assinaturas usam a conta de serviço do Fi
 - Depois aparece a tela "Seus 7 dias grátis acabaram" com 2 links: 12x de R$ 12,90 no cartão ou R$ 129 à vista (Pix/cartão).
 - `server/billing.js` roda junto com os lembretes (GitHub Actions, a cada ~15 min): cria os links e confirma os pagamentos aprovados (1 ano de acesso).
 - Segredo necessário no GitHub: `MP_ACCESS_TOKEN` (Access Token de produção do Mercado Pago).
+- Liberação na hora: `functions/index.js` (Cloud Function `mpWebhook`, plano Blaze) recebe o aviso do Mercado Pago e libera a família no mesmo segundo, mesmo se a pessoa fechar a tela do Pix. Publicada pelo workflow "Publicar aviso do Mercado Pago" (precisa dos papéis **Editor** e **Administrador do Cloud Functions** na conta de serviço `firebase-adminsdk` do Google Cloud).
+- Famílias que já usavam o app antes da assinatura viram `plan: fundador` (grátis) automaticamente.
 - Diário grátis pra sempre: no Console do Firestore, em `families/{seu-id}/billing/status`, adicione o campo `plan` = `vitalicio`.
 
 Pra exportar: Console → Firestore → `leads`. (Se quiser planilha automática, dá pra ligar depois.)

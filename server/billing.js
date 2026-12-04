@@ -25,6 +25,8 @@ const PLANS = {
   parcelado: { title: "Mamei · 1 ano (12x)", price: 154.8, installments: 12, excludeTypes: ["ticket", "bank_transfer"] },
 };
 const YEAR = 365 * 86400000;
+// aviso instantâneo (functions/index.js). O robô aqui continua conferindo a cada 15 min.
+const WEBHOOK = process.env.MP_WEBHOOK_URL || "https://southamerica-east1-diario-bebe-b561d.cloudfunctions.net/mpWebhook?source_news=webhooks";
 
 async function mp(path, opts = {}) {
   const r = await fetch("https://api.mercadopago.com" + path, {
@@ -51,6 +53,7 @@ async function createPreference(fid, key) {
     },
     back_urls: { success: backUrl(fid), pending: backUrl(fid), failure: backUrl(fid) },
     auto_return: "approved",
+    notification_url: WEBHOOK,
     statement_descriptor: "MAMEI",
   };
   if (DRY) return { init_point: "https://example.invalid/" + key + "/" + fid };
