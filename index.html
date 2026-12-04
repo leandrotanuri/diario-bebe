@@ -959,6 +959,7 @@ PAGES.hoje=function(){
     +'<button class="avs" data-a="tab" data-v="familia" aria-label="Quem cuida junto">'+avs+'</button></div>';
 
   html+=monthiBanner();
+  html+=trialNudge();
 
   if(S.mode==="local" && !isConfigured()) html+='<div class="banner c-pea">⚙️ Firebase não configurado — salvando só neste aparelho.</div>';
   if(deferredPrompt && !lsGet("mamei.installDismiss",false)) html+='<div class="banner c-lav">📲 Instale o Mamei na tela inicial.<button data-a="install">Instalar</button></div>';
@@ -1228,6 +1229,7 @@ PAGES.dicas=function(){
 
 PAGES.familia=function(){
   var d=ageDays(), html='<h1 class="pg-title">Família</h1>';
+  html+=billCard();
   html+='<button class="card press" data-a="sheet" data-v="bebe" style="flex-direction:row;align-items:center;gap:14px;padding:16px;text-align:left">'
     +'<span class="av c-lav" style="width:56px;height:56px;font-size:24px;border:0">👶</span><span style="flex:1;min-width:0"><span style="display:block;font-size:19px;font-weight:900">'+esc(babyName())+'</span>'
     +'<span class="cap" style="font-size:13.5px;font-weight:600">'+(S.cfg.birth? "Nasceu em "+dmy(new Date(S.cfg.birth+"T12:00:00").getTime())+" "+S.cfg.birth.slice(0,4)+" · "+ageShort(d) : "Toque para definir nascimento")+'</span></span><span class="muted">›</span></button>';
@@ -1257,7 +1259,6 @@ PAGES.familia=function(){
   html+='<div class="card" style="gap:10px"><div class="card-t">Amamentação</div><div class="cap" style="font-weight:600;margin-top:-4px">Qual lado sugerir na próxima mamada?</div>'
     +seg([["mesmo","Onde terminou"],["outro","O outro lado"]], S.cfg.sideRule||"mesmo", "sideRule", "sm")+'</div>';
 
-  html+=billCard();
   html+='<div class="card" style="gap:10px"><div class="card-t">Aparência</div>'+seg([["auto","Automático"],["claro","Claro"],["escuro","Escuro"]], THEME, "theme", "sm")
     +'<div class="cap" style="font-weight:600">No automático, o app escurece das 19h às 6h.</div></div>';
 
@@ -2022,7 +2023,7 @@ function billState(){
   var pend=0; try{ pend=+localStorage.getItem("mamei.paidPending")||0; }catch(e){}
   if(pend && now-pend<2*D) return {s:"pago", pending:true};
   var end=b.trialStart+TRIAL_DAYS*D;
-  if(now<end) return {s:"trial", left:Math.max(1,Math.ceil((end-now)/D))};
+  if(now<end) return {s:"trial", left:Math.min(TRIAL_DAYS,Math.max(1,Math.ceil((end-now)/D)))};
   return {s:"fim", renew: b.plan==="pago"};
 }
 function payButtons(){
@@ -2042,6 +2043,11 @@ function renderPaywall(){
     +'<ul><li>✓ Mamadas, sono e fraldas com um toque</li><li>✓ Família toda no mesmo diário</li><li>✓ Lembretes, gráficos e relatório pro pediatra</li><li>✓ Calma, dicas do dia e curvas da OMS</li></ul>'
     +payButtons()
     +'<div class="cap" style="font-weight:600;text-align:center;line-height:1.5">Pagamento seguro pelo Mercado Pago. Já pagou? Pode levar alguns minutos pra liberar.<br>Dúvidas: contato@mamei.com.br</div></div>';
+}
+function trialNudge(){
+  var st=billState(); if(st.s!=="trial"||st.left>2) return '';
+  return '<button class="card press" data-a="tab" data-v="familia" style="flex-direction:row;align-items:center;gap:10px;padding:12px 14px;text-align:left">'
+    +'<span style="font-size:20px">🌙</span><span class="cap" style="flex:1;font-weight:700;line-height:1.4">'+(st.left===1?"Último dia do teste grátis":"Faltam 2 dias do teste grátis")+'. Toque pra garantir o Mamei por 1 ano.</span></button>';
 }
 function billCard(){
   var st=billState();
