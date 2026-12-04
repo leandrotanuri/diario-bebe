@@ -64,7 +64,7 @@ service cloud.firestore {
         && request.resource.data.trialStart == request.time;
     }
 
-    // Quiz do site (site/comecar/): visitante só pode CRIAR um lead.
+    // Quiz do site (comecar/): visitante só pode CRIAR um lead.
     // Ninguém lê, edita ou apaga pelo site. Você vê os leads no Console (Firestore > leads).
     match /leads/{id} {
       allow create: if request.auth != null
