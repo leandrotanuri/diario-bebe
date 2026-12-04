@@ -1,7 +1,7 @@
 /* Service Worker — Mamei
    Cache do "app shell" para funcionar offline e ser instalável.
    Suba a versão (CACHE) sempre que mudar os arquivos, pra forçar atualização. */
-const CACHE = "mamei-v19";
+const CACHE = "mamei-v21";
 const SHELL = [
   "./app/",
   "./app/index.html",
@@ -47,6 +47,16 @@ self.addEventListener("fetch", (e) => {
         return r;
       }).catch(() => caches.match("./app/index.html"))
     );
+    return;
+  }
+
+  // Medição (/analytics.js): rede primeiro, pra troca do ID do GTM valer sem subir versão.
+  if (url.pathname === new URL("./analytics.js", self.location).pathname) {
+    e.respondWith(fetch(e.request).then((r) => {
+      const copy = r.clone();
+      caches.open(CACHE).then((c) => c.put(e.request, copy));
+      return r;
+    }).catch(() => caches.match(e.request)));
     return;
   }
 

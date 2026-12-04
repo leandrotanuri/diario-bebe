@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Mamei">
 <title>Mamei</title>
 <base href="/">
+<script src="/analytics.js"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/mamei-apple-touch-icon.png">
 <link rel="icon" href="icons/mamei-favicon-32.png" sizes="32x32">
@@ -164,15 +165,15 @@
   .li .r{text-align:right; flex:none} .li .r b{display:block; font-size:14px; font-weight:800} .li .r small{font-size:12px; font-weight:600; color:var(--ink2)}
   .paywall{position:fixed;inset:0;z-index:95;background:var(--bg);overflow-y:auto;padding:max(28px,env(safe-area-inset-top)) 20px max(28px,env(safe-area-inset-bottom));display:flex;justify-content:center}
   .paywall[hidden]{display:none}
-  .pw{max-width:420px;width:100%;display:flex;flex-direction:column;gap:14px}
-  .pw h2{font-size:26px;font-weight:900;line-height:1.15;margin:6px 0 0}
-  .pw .opt{display:flex;flex-direction:column;gap:2px;border-radius:20px;padding:16px 18px;border:2px solid var(--line);background:var(--card);text-decoration:none;color:var(--ink)}
-  .pw .opt.hot{border-color:var(--lavInk)}
-  .pw .opt b{font-size:20px;font-weight:900}
-  .pw .opt span{font-size:13.5px;font-weight:700;color:var(--ink2)}
-  .pw .opt .go{margin-top:10px;align-self:stretch;text-align:center;font-size:15px;color:var(--bg)}
-  .pw .opt .go.min{color:var(--min)}
-  .pw ul{margin:0;padding:0 0 0 2px;list-style:none;display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:14.5px}
+  .paybox{max-width:420px;width:100%;display:flex;flex-direction:column;gap:14px}
+  .paybox h2{font-size:26px;font-weight:900;line-height:1.15;margin:6px 0 0}
+  .paybox .opt{display:flex;flex-direction:column;gap:2px;border-radius:20px;padding:16px 18px;border:2px solid var(--line);background:var(--card);text-decoration:none;color:var(--ink)}
+  .paybox .opt.hot{border-color:var(--lavInk)}
+  .paybox .opt b{font-size:20px;font-weight:900}
+  .paybox .opt span{font-size:13.5px;font-weight:700;color:var(--ink2)}
+  .paybox .opt .go{margin-top:10px;align-self:stretch;text-align:center;font-size:15px;color:var(--bg)}
+  .paybox .opt .go.min{color:var(--min)}
+  .paybox ul{margin:0;padding:0 0 0 2px;list-style:none;display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:14.5px}
   .banner{border-radius:18px; padding:12px 14px; font-size:13.5px; font-weight:700; display:flex; align-items:center; gap:10px; line-height:1.4}
   .banner button{margin-left:auto; flex:none; border:0; border-radius:12px; padding:8px 12px; font-weight:800; font-size:13px; background:var(--lavInk); color:var(--lav)}
   .empty{text-align:center; padding:26px 10px; color:var(--ink2); font-weight:700}
@@ -1283,6 +1284,8 @@ PAGES.familia=function(){
     +'<button data-a="sheet" data-v="resumo"><span class="e">📋</span>Resumo para o pediatra</button>'
     +((deferredPrompt||needsIOSInstall())? '<button data-a="install"><span class="e">📲</span>Instalar na tela inicial</button>' : '')
     +'<button data-a="onboarding"><span class="e">🎓</span>Ver o tutorial de novo</button>'
+    +'<button data-cookie-prefs><span class="e">🍪</span>Preferências de cookies</button>'
+    +'<button data-a="privacidade"><span class="e">🔒</span>Política de privacidade</button>'
     +'<button data-a="sheet" data-v="apagar" style="color:var(--danger)"><span class="e">🗑</span>Apagar todo o histórico</button></div>';
   html+='<div class="foot"><img src="icons/logo-256.png" alt="Mamei" width="44" height="44" style="border-radius:12px;display:block;margin:0 auto 8px">'+(S.mode==="sync"? '<span class="badge" style="color:var(--minInk)">● Sincronizado</span>' : '<span class="badge">◌ Modo offline</span>')
     +'<br>Os registros aparecem em todos os celulares que abrem o link da família.</div>';
@@ -2016,16 +2019,44 @@ S.bill=null;
   var q=new URLSearchParams(location.search);
   if(q.get("pago")){
     var st=q.get("collection_status")||q.get("status")||"";
+    track("checkout_return",{status:st||"desconhecido"});
     if(st==="approved"){ try{ localStorage.setItem("mamei.paidPending", String(Date.now())); }catch(e){} setTimeout(function(){ toast("Pagamento aprovado! Obrigado por assinar o Mamei 💜"); },800); }
     else if(st==="pending"||st==="in_process"){ setTimeout(function(){ toast("Pagamento em análise. Assim que aprovar, liberamos."); },800); }
     try{ history.replaceState(null,"",location.pathname+"#f="+FID); }catch(e){}
   }
 })();
+/* Medição (GTM via /analytics.js). A compra é mandada pelo servidor
+   (functions/conversions.js) quando o Mercado Pago confirma; pra isso o app
+   guarda em families/{fid}/meta/attribution os ids de cookie do GA4/Meta,
+   respeitando o consentimento de cookies de quem está usando. */
+function track(ev,p){ try{ if(window.mamei) window.mamei.track(ev,p); }catch(e){} }
+var attrSaved="";
+function saveAttribution(){
+  if(S.mode!=="sync" || !window.mamei) return;
+  var c=window.mamei.consent(); if(!c) return; // ainda não respondeu o banner
+  var a={ consent:{a:!!c.a, m:!!c.m} }, ids=window.mamei.ids(), k;
+  for(k in ids) a[k]=ids[k];
+  if(c.m){ var ud=null; try{ ud=JSON.parse(localStorage.getItem("mamei.ud")||"null"); }catch(e){} if(ud){ if(ud.em) a.em=ud.em; if(ud.ph) a.ph=ud.ph; }
+    a.ua=String(navigator.userAgent||"").slice(0,300); }
+  var o=window.mamei.origem(); ["utm_source","utm_medium","utm_campaign","utm_content"].forEach(function(k2){ if(o[k2]) a[k2]=String(o[k2]).slice(0,100); });
+  var key=JSON.stringify(a); if(key===attrSaved) return; attrSaved=key;
+  a.at=Date.now();
+  setDoc(doc(S.db,"families/"+FID+"/meta/attribution"), a).catch(function(e){ console.warn("attribution",e); attrSaved=""; });
+}
+document.addEventListener("click", function(ev){ // dataLayer "consent_update" não chega aqui; o banner some no clique
+  if(ev.target.closest && ev.target.closest("#mc-cookies [data-mc]")) setTimeout(saveAttribution,300);
+  var a=ev.target.closest && ev.target.closest("a[href]"); var c=S.bill&&S.bill.checkout; if(!a||!c) return;
+  var h=a.getAttribute("href"), plan= h===c.parcelado? "parcelado" : h===c.vista? "vista" : null; if(!plan) return;
+  saveAttribution();
+  track("begin_checkout",{ plan:plan, value: plan==="parcelado"? 154.8 : 129, currency:"BRL", from: byId("paywall").hidden? "familia" : "paywall" });
+}, true);
+var pwSeen=false;
 function watchBilling(db){
   var ref=doc(db,"families/"+FID+"/billing/status");
   onSnapshot(ref, function(snap){
-    if(!snap.exists()){ setDoc(ref,{trialStart:serverTimestamp()}).catch(function(e){ console.warn("billing",e); }); return; }
+    if(!snap.exists()){ setDoc(ref,{trialStart:serverTimestamp()}).then(function(){ track("start_trial",{trial_days:TRIAL_DAYS}); saveAttribution(); }).catch(function(e){ console.warn("billing",e); }); return; }
     var d=snap.data()||{};
+    if(!d.plan) saveAttribution();
     S.bill={ trialStart: d.trialStart&&d.trialStart.toMillis? d.trialStart.toMillis() : null, plan:d.plan||null, paidUntil:d.paidUntil||0, checkout:d.checkout||null };
     if(d.plan) { try{ localStorage.removeItem("mamei.paidPending"); }catch(e){} }
     render();
@@ -2052,8 +2083,9 @@ function renderPaywall(){
   var el=byId("paywall"); if(!el) return;
   var st=billState();
   if(st.s!=="fim"){ el.hidden=true; document.body.classList.remove("pw-lock"); return; }
+  if(!pwSeen){ pwSeen=true; track("paywall_view",{reason: st.renew? "renovacao" : "fim_teste"}); }
   el.hidden=false;
-  el.innerHTML='<div class="pw"><div style="font-size:44px">🌙</div>'
+  el.innerHTML='<div class="paybox"><div style="font-size:44px">🌙</div>'
     +'<h2>'+(st.renew? "Seu ano de Mamei acabou" : "Seus 7 dias grátis acabaram")+'</h2>'
     +'<div class="muted" style="font-weight:600;line-height:1.5">Tá tudo guardado: o diário'+(S.cfg.name? " do "+esc(S.cfg.name):"")+', os gráficos e a família. Assine pra continuar registrando.</div>'
     +'<ul><li>✓ Mamadas, sono e fraldas com um toque</li><li>✓ Família toda no mesmo diário</li><li>✓ Lembretes, gráficos e relatório pro pediatra</li><li>✓ Calma, dicas do dia e curvas da OMS</li></ul>'
@@ -2096,6 +2128,7 @@ function renderOb(){
     +'<div class="ob-body">'+body+'</div><button class="btn" data-a="obNext" style="font-size:17px;padding:17px;border-radius:20px">'+(s===2?"Começar":"Próximo")+'</button></div>';
 }
 function obCapture(){ if(byId("ob_name")) OB.name=byId("ob_name").value.trim(); if(byId("ob_birth")) OB.birth=byId("ob_birth").value; }
+A.privacidade=function(){ window.open("privacidade/","_blank","noopener"); };
 A.obSex=function(v){ obCapture(); OB.sex=v; pressIn("obSex",v); };
 A.obSkip=function(){ obCapture(); obFinish(); };
 A.obNext=function(){ obCapture(); if(OB.step<2){ OB.step++; renderOb(); return; } obFinish(); };
