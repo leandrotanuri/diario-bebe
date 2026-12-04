@@ -17,7 +17,7 @@
 const admin = require("firebase-admin");
 
 const TOKEN = process.env.MP_ACCESS_TOKEN;
-const SITE = process.env.APP_URL || "https://mamei.com.br/";
+const SITE = process.env.APP_URL || "https://mamei.com.br/app/";
 const DRY = process.env.DRY_RUN === "1";
 
 const PLANS = {
