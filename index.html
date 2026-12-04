@@ -11,6 +11,7 @@
 }catch(e){}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="/analytics.js"></script>
 <title>Mamei: o diário do bebê pras madrugadas reais</title>
 <meta name="description" content="Registre mamadas, sono e fraldas com um toque. Sincroniza com a família, funciona offline e gera relatório pro pediatra.">
 <meta name="theme-color" content="#14111F">
@@ -596,7 +597,7 @@ footer a:hover{color:var(--ink)}
 <footer>
   <div class="wrap">
     <a class="logo" href="#"><img src="icons/logo-256.png" alt="">Mamei</a>
-    <div class="links"><a href="privacidade/">Privacidade</a><a href="#como-funciona">Como funciona</a><a href="#recursos">Recursos</a><a href="#planos">Preço</a><a href="#perguntas">Perguntas</a></div>
+    <div class="links"><a href="privacidade/">Privacidade</a><a href="#" data-cookie-prefs>Cookies</a><a href="#como-funciona">Como funciona</a><a href="#recursos">Recursos</a><a href="#planos">Preço</a><a href="#perguntas">Perguntas</a></div>
     <div>© 2026 Mamei</div>
   </div>
 </footer>
@@ -611,6 +612,13 @@ footer a:hover{color:var(--ink)}
   els.forEach(function(e){io.observe(e)});
   document.querySelectorAll('[aria-disabled="true"]').forEach(function(a){a.addEventListener('click',function(ev){ev.preventDefault()})});
 })();
+// Medição: cliques nos botões que levam pro quiz ou pro app (cta_click no GTM)
+document.addEventListener('click',function(ev){
+  var a=ev.target.closest('a[href]'); if(!a||!window.mamei) return;
+  var h=a.getAttribute('href'); if(!/^(comecar|app)\//.test(h)) return;
+  var sec=a.closest('section,header,nav,footer');
+  mamei.track('cta_click',{cta_location:sec?(sec.id||(sec.className||'').split(' ')[0]||sec.tagName.toLowerCase()):'pagina', cta_text:(a.textContent||'').trim().slice(0,60), cta_destination:h.indexOf('app/')===0?'app':'quiz'});
+});
 </script>
 </body>
 </html>

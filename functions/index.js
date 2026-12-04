@@ -15,6 +15,7 @@
  */
 const functions = require("firebase-functions/v1");
 const admin = require("firebase-admin");
+const { sendPurchase } = require("./conversions");
 
 admin.initializeApp();
 const db = admin.firestore();
@@ -64,8 +65,11 @@ exports.mpWebhook = functions
     const id = (body.data && body.data.id) || req.query["data.id"] || req.query.id;
     if (type !== "payment" || !id) { res.status(200).send("ignorado"); return; }
     try {
-      const result = await applyPayment(await getPayment(id));
+      const pay = await getPayment(id);
+      const result = await applyPayment(pay);
       console.log("pagamento", id, result);
+      // GA4 + Meta (só quando acabou de liberar: o robô não manda de novo)
+      if (result === "liberado") await sendPurchase(db, String(pay.external_reference), pay);
       res.status(200).send(result);
     } catch (e) {
       console.error("pagamento", id, e.message);

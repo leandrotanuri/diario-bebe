@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="/analytics.js"></script>
 <title>Mamei: vamos montar o diário do seu bebê</title>
 <meta name="description" content="Responda umas perguntinhas e o Mamei monta o diário do seu bebê do seu jeito. Leva 1 minuto.">
 <meta name="theme-color" content="#14111F">
@@ -107,6 +108,9 @@ const doBebe = () => A.bebeNome ? "do " + esc(A.bebeNome) : "do seu bebê";
 // utm / origem
 const qs = new URLSearchParams(location.search);
 const origem = {}; ["utm_source","utm_medium","utm_campaign","utm_content","utm_term","ref"].forEach(k => { if (qs.get(k)) origem[k] = qs.get(k).slice(0,100); });
+// quem entrou pela home com utm e só depois veio pro quiz (guardado pelo /analytics.js)
+if (!Object.keys(origem).length && window.mamei) { const o = mamei.origem(); ["utm_source","utm_medium","utm_campaign","utm_content","utm_term","ref"].forEach(k => { if (o[k]) origem[k] = String(o[k]).slice(0,100); }); }
+const track = (ev, p) => { try { window.mamei && mamei.track(ev, p); } catch(e) {} };
 
 function idade(){
   if (!A.data) return null;
@@ -163,7 +167,7 @@ const S = [
 
   { id:"consent", render(){
       return `<h2>O que você contar aqui fica com a gente</h2>
-        <p class="muted">As respostas servem pra montar o diário e mandar dicas da fase do bebê. A gente não vende nem compartilha seus dados.</p>
+        <p class="muted">As respostas servem pra montar o diário e mandar dicas da fase do bebê. A gente não vende seus dados.</p>
         <label class="check"><input type="checkbox" id="c1" ${A.consent?"checked":""}><span>Concordo com o uso das minhas respostas e do meu contato pra montar o diário, conforme a <a href="../privacidade/" target="_blank" rel="noopener">política de privacidade</a>.<span class="tag">Obrigatório</span></span></label>
         <label class="check"><input type="checkbox" id="c2" ${A.marketing?"checked":""}><span>Quero receber dicas da fase do bebê por e-mail e WhatsApp.<span class="tag">Opcional</span></span></label>
         <div class="err" id="err"></div>`; },
@@ -247,7 +251,7 @@ const S = [
         <p class="muted small">Os primeiros 7 dias são grátis, com tudo liberado. Funciona direto no navegador, depois é só colocar na tela inicial.</p>`; },
     foot(){
       const p = new URLSearchParams(); if (A.bebeNome) p.set("bebe", A.bebeNome); if (A.data && A.nasceu!=="nao") p.set("nasc", A.data);
-      return `<a class="btn btn-moon" href="${APP_URL}${p.toString()?"?"+esc(p.toString()):""}">Abrir o diário ${doBebe()}</a>`; } },
+      return `<a class="btn btn-moon" data-open-app href="${APP_URL}${p.toString()?"?"+esc(p.toString()):""}">Abrir o diário ${doBebe()}</a>`; } },
 ];
 
 // ---------- render ----------
@@ -267,6 +271,7 @@ function render(){
   const b = $("body"); b.innerHTML = `<div class="fade" style="display:flex;flex-direction:column;flex:1">${html}</div>`; b.scrollTop = 0;
   $("foot").innerHTML = foot;
   if (s.after) s.after();
+  if (i > 0) track("quiz_step", { step_id: s.id, step_number: i });
   const f = b.querySelector("input:not([type=checkbox])"); if (f && !f.value && window.innerWidth > 600) f.focus();
 }
 function go(d){
@@ -274,6 +279,7 @@ function go(d){
     const s = S[i];
     if (s.valid) { const r = s.valid(); if (r !== true) { const e=$("err"); if (e) e.textContent = r; return; } }
     if (s.multi && !(A[s.multi]||[]).length) { $("err").textContent = "Marque pelo menos uma pra continuar."; return; }
+    if (S[i].id === "intro") track("quiz_start");
     hist.push(i); i = Math.min(S.length - 1, i + 1);
   } else { i = hist.length ? hist.pop() : 0; }
   render();
@@ -289,12 +295,14 @@ document.addEventListener("click", (ev) => {
     else { const a = A[s.multi] = A[s.multi] || []; const k = a.indexOf(v); k >= 0 ? a.splice(k,1) : a.push(v); t.setAttribute("aria-pressed", k < 0); $("err").textContent = ""; }
   }
 });
+document.addEventListener("click", (ev) => { if (ev.target.closest("[data-open-app]")) track("open_app", { from: "quiz" }); });
 document.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target.tagName === "INPUT") { ev.preventDefault(); go(1); } });
 
 // ---------- salvar lead ----------
 let salvo = false;
 async function salvar(){
   if (salvo) return; salvo = true;
+  medirLead();
   const lead = {
     nome: A.nome || "", papel: A.papel || "", bebeNome: A.bebeNome || "", nasceu: A.nasceu === "sim",
     dataBebe: A.data || "", desafios: A.desafios || [], anota: A.anota || "", apoio: A.apoio || [], objetivo: A.objetivo || "",
@@ -316,6 +324,23 @@ async function salvar(){
     console.warn("[quiz] não salvou o lead no Firebase:", e && e.message);
     try { const q = JSON.parse(localStorage.getItem("mamei.leadsPendentes") || "[]"); q.push({ ...lead, ts: Date.now() }); localStorage.setItem("mamei.leadsPendentes", JSON.stringify(q.slice(-5))); } catch(_) {}
   }
+}
+
+// Lead pro GTM (GA4 generate_lead / Meta Lead). Contato só vai como hash SHA-256
+// e só com o cookie de marketing aceito; sem isso, vai sem nenhum dado pessoal.
+async function medirLead(){
+  const p = { lead_source: "quiz", papel: A.papel || "", ja_nasceu: A.nasceu === "sim", objetivo: A.objetivo || "",
+    desafios: (A.desafios || []).join(","), marketing_optin: !!A.marketing };
+  try {
+    const c = window.mamei && mamei.consent();
+    if (c && c.m) {
+      const dg = (A.whatsapp || "").replace(/\D/g,"");
+      const [em, ph] = await Promise.all([mamei.sha256(A.email || ""), mamei.sha256(dg ? "55" + dg : "")]);
+      const ud = {}; if (em) ud.em = em; if (ph) ud.ph = ph;
+      if (Object.keys(ud).length) { p.user_data = ud; try { localStorage.setItem("mamei.ud", JSON.stringify(ud)); } catch(e) {} }
+    }
+  } catch(e) {}
+  track("generate_lead", p);
 }
 
 function moonSvg(){
