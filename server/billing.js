@@ -9,6 +9,8 @@
  * 2. Busca os pagamentos aprovados dos últimos dias e marca a família como paga
  *    por 1 ano (plan: "pago", paidUntil).
  *
+ * 0. Famílias que já usavam o app antes da assinatura viram "fundador" (grátis).
+ *
  * Segredos (env): FIREBASE_SERVICE_ACCOUNT (JSON), MP_ACCESS_TOKEN.
  * Sem MP_ACCESS_TOKEN o script só avisa e sai (não quebra os lembretes).
  */
@@ -66,11 +68,27 @@ async function main() {
   snap.forEach((d) => { if (d.id === "status") byFid.set(d.ref.parent.parent.id, d); });
   console.log(`famílias com assinatura/teste: ${byFid.size}`);
 
+  // 0. quem já usava o Mamei antes da assinatura fica grátis pra sempre ("fundador"):
+  //    o app cria o trialStart na primeira vez que abre a versão nova, então
+  //    qualquer registro anterior a ele (com 1h de folga) é de família antiga.
+  let founders = 0;
+  for (const [fid, d] of byFid) {
+    const b = d.data() || {};
+    if (b.plan || b.founderChecked || !b.trialStart) continue;
+    const start = b.trialStart.toMillis();
+    const old = await db.collection(`families/${fid}/events`).where("ts", "<", start - 3600000).limit(1).get();
+    const patch = { founderChecked: true };
+    if (!old.empty) { patch.plan = "fundador"; founders++; }
+    await d.ref.set(patch, { merge: true });
+    if (patch.plan) byFid.set(fid, await d.ref.get());
+  }
+  console.log(`famílias fundadoras marcadas: ${founders}`);
+
   // 1. links de pagamento
   let created = 0;
   for (const [fid, d] of byFid) {
     const b = d.data() || {};
-    if (b.plan === "vitalicio" || (b.checkout && b.checkout.vista && b.checkout.parcelado)) continue;
+    if (b.plan === "vitalicio" || b.plan === "fundador" || (b.checkout && b.checkout.vista && b.checkout.parcelado)) continue;
     try {
       const vista = await createPreference(fid, "vista");
       const parcelado = await createPreference(fid, "parcelado");
@@ -95,7 +113,7 @@ async function main() {
       const d = fid && byFid.get(fid);
       if (!d) continue;
       const b = d.data() || {};
-      if (b.paymentId === pay.id || b.plan === "vitalicio") continue;
+      if (b.paymentId === pay.id || b.plan === "vitalicio" || b.plan === "fundador") continue;
       const approved = Date.parse(pay.date_approved || pay.date_created) || Date.now();
       const base = b.plan === "pago" && b.paidUntil > approved ? b.paidUntil : approved;
       await d.ref.set({

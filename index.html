@@ -1987,7 +1987,7 @@ var OB={step:0, name:"", birth:"", sex:null};
    Assinatura: 7 dias grátis, depois plano anual (Mercado Pago).
    families/{fid}/billing/status
      trialStart  – criado pelo app (só uma vez, hora do servidor)
-     plan        – "pago" | "vitalicio"   (só o robô/console escreve)
+     plan        – "pago" | "vitalicio" | "fundador" (já usava antes)   (só o robô/console escreve)
      paidUntil   – ms; checkout:{vista,parcelado} – links (robô)
    O robô (server/billing.js, GitHub Actions) cria os links e confirma
    os pagamentos. Na volta do Mercado Pago o app libera na hora
@@ -2017,7 +2017,7 @@ function watchBilling(db){
 function billState(){
   if(S.mode!=="sync" || !S.bill || !S.bill.trialStart) return {s:"ok"};
   var b=S.bill, now=Date.now();
-  if(b.plan==="vitalicio") return {s:"vitalicio"};
+  if(b.plan==="vitalicio"||b.plan==="fundador") return {s:"vitalicio"};
   if(b.plan==="pago" && b.paidUntil>now) return {s:"pago", until:b.paidUntil};
   var pend=0; try{ pend=+localStorage.getItem("mamei.paidPending")||0; }catch(e){}
   if(pend && now-pend<2*D) return {s:"pago", pending:true};
