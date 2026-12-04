@@ -1,0 +1,11 @@
+{
+  "name": "mamei-functions",
+  "private": true,
+  "description": "Aviso instantâneo de pagamento do Mercado Pago (Cloud Functions).",
+  "main": "index.js",
+  "engines": { "node": "22" },
+  "dependencies": {
+    "firebase-admin": "^12.7.0",
+    "firebase-functions": "^6.1.0"
+  }
+}
