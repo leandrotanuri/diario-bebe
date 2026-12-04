@@ -13,7 +13,7 @@
    Pra ligar: troque GTM_ID abaixo pelo ID do seu container.
    ===================================================================== */
 (function () {
-  var GTM_ID = "GTM-52DSCT7P";
+  var GTM_ID = "GTM-MQCBPK5D";
   var KEY = "mamei.consent", VER = 1, MAX_AGE = 365 * 864e5;
 
   var w = window, d = document;
