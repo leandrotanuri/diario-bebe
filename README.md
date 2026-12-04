@@ -52,7 +52,16 @@ service cloud.firestore {
     // Diários: só quem está logado (login anônimo do app) e só DENTRO de uma
     // família (o id secreto do link). Ninguém consegue listar as famílias.
     match /families/{fid}/{sub}/{rest=**} {
-      allow read, write: if request.auth != null;
+      allow read, write: if request.auth != null && sub != "billing";
+    }
+
+    // Assinatura: o app só pode LER e criar o início do teste grátis (uma vez,
+    // com a hora do servidor). Quem marca "pago" é o robô (server/billing.js).
+    match /families/{fid}/billing/{doc} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && doc == "status"
+        && request.resource.data.keys().hasOnly(["trialStart"])
+        && request.resource.data.trialStart == request.time;
     }
 
     // Quiz do site (site/comecar/): visitante só pode CRIAR um lead.
@@ -69,7 +78,15 @@ service cloud.firestore {
 }
 ```
 
-O servidor dos lembretes usa a conta de serviço do Firebase, que não passa por essas regras.
+O servidor dos lembretes e o robô de assinaturas usam a conta de serviço do Firebase, que não passa por essas regras.
+
+### Assinatura (Mercado Pago)
+
+- 7 dias grátis contados a partir da primeira vez que a família abre o app (`families/{fid}/billing/status.trialStart`).
+- Depois aparece a tela "Seus 7 dias grátis acabaram" com 2 links: 12x de R$ 12,90 no cartão ou R$ 129 à vista (Pix/cartão).
+- `server/billing.js` roda junto com os lembretes (GitHub Actions, a cada ~15 min): cria os links e confirma os pagamentos aprovados (1 ano de acesso).
+- Segredo necessário no GitHub: `MP_ACCESS_TOKEN` (Access Token de produção do Mercado Pago).
+- Diário grátis pra sempre: no Console do Firestore, em `families/{seu-id}/billing/status`, adicione o campo `plan` = `vitalicio`.
 
 Pra exportar: Console → Firestore → `leads`. (Se quiser planilha automática, dá pra ligar depois.)
 

@@ -161,6 +161,17 @@
   .li:active{background:var(--card2)}
   .li .b{flex:1; min-width:0} .li .t{font-size:15px; font-weight:800} .li .s{font-size:13px; font-weight:600; color:var(--ink2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
   .li .r{text-align:right; flex:none} .li .r b{display:block; font-size:14px; font-weight:800} .li .r small{font-size:12px; font-weight:600; color:var(--ink2)}
+  .paywall{position:fixed;inset:0;z-index:95;background:var(--bg);overflow-y:auto;padding:max(28px,env(safe-area-inset-top)) 20px max(28px,env(safe-area-inset-bottom));display:flex;justify-content:center}
+  .paywall[hidden]{display:none}
+  .pw{max-width:420px;width:100%;display:flex;flex-direction:column;gap:14px}
+  .pw h2{font-size:26px;font-weight:900;line-height:1.15;margin:6px 0 0}
+  .pw .opt{display:flex;flex-direction:column;gap:2px;border-radius:20px;padding:16px 18px;border:2px solid var(--line);background:var(--card);text-decoration:none;color:var(--ink)}
+  .pw .opt.hot{border-color:var(--lavInk)}
+  .pw .opt b{font-size:20px;font-weight:900}
+  .pw .opt span{font-size:13.5px;font-weight:700;color:var(--ink2)}
+  .pw .opt .go{margin-top:10px;align-self:stretch;text-align:center;font-size:15px;color:var(--bg)}
+  .pw .opt .go.min{color:var(--min)}
+  .pw ul{margin:0;padding:0 0 0 2px;list-style:none;display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:14.5px}
   .banner{border-radius:18px; padding:12px 14px; font-size:13.5px; font-weight:700; display:flex; align-items:center; gap:10px; line-height:1.4}
   .banner button{margin-left:auto; flex:none; border:0; border-radius:12px; padding:8px 12px; font-weight:800; font-size:13px; background:var(--lavInk); color:var(--lav)}
   .empty{text-align:center; padding:26px 10px; color:var(--ink2); font-weight:700}
@@ -451,6 +462,7 @@
   <div class="report-body" id="reportBody"></div>
 </div>
 
+<div class="paywall" id="paywall" hidden aria-live="polite"></div>
 <div class="toast" id="toast" hidden><span id="toastMsg"></span><button id="toastUndo">Desfazer</button></div>
 
 <script type="module">
@@ -459,7 +471,7 @@ import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gsta
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, deleteField,
-  query, orderBy, limit, where, getDocs
+  query, orderBy, limit, where, getDocs, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 
@@ -644,7 +656,7 @@ var THEME=(function(){ try{ return localStorage.getItem("mamei.theme")||"auto"; 
 
 // ---------- família (mesmo id do app atual) ----------
 function getFamilyId(){
-  var m=location.hash.match(/f=([A-Za-z0-9_-]{6,})/);
+  var m=location.hash.match(/f=([A-Za-z0-9_-]{6,})/) || location.search.match(/[?&]f=([A-Za-z0-9_-]{6,})/);
   if(m){ try{ localStorage.setItem("bebe.fid", m[1]); }catch(e){} return m[1]; }
   try{ var s=localStorage.getItem("bebe.fid"); if(s) return s; }catch(e){}
   var id="fam-"+Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,10);
@@ -729,6 +741,7 @@ function startSync(db){
     var m={}; qs.forEach(function(dc){ m[dc.id]=dc.data()||{}; }); S.members=m; if(S.tab==="familia"||S.tab==="hoje") renderTab();
   }, function(){});
   heartbeat(); setInterval(heartbeat, 120000);
+  watchBilling(db);
   onData();
 }
 function startLocal(){
@@ -926,7 +939,7 @@ var TABS=[["hoje","Hoje"],["diario","Diário"],["crescer","Crescer"],["calma","C
 function renderTabbar(){
   byId("tabbar").innerHTML=TABS.map(function(t){ return '<button data-a="tab" data-v="'+t[0]+'"'+(S.tab===t[0]?' aria-current="page"':'')+'><span class="pill">'+ic(t[0],20)+'</span><span class="l">'+t[1]+'</span></button>'; }).join("");
 }
-function render(){ renderTabbar(); renderTab(); if(S.sheet && LIVE_SHEETS[S.sheet]) renderSheet(); }
+function render(){ renderTabbar(); renderTab(); if(S.sheet && LIVE_SHEETS[S.sheet]) renderSheet(); renderPaywall(); }
 function onData(){ render(); if(S.sheet==="sono" && !openSleep()) closeSheet(); }
 function renderTab(){ var fn=PAGES[S.tab]||PAGES.hoje; byId("app").innerHTML=fn(); tick();
   if(S.tab==="dicas" && !WEATHER && !weatherBusy && !weatherTried){ weatherTried=true; loadWeather(); } }
@@ -1244,6 +1257,7 @@ PAGES.familia=function(){
   html+='<div class="card" style="gap:10px"><div class="card-t">Amamentação</div><div class="cap" style="font-weight:600;margin-top:-4px">Qual lado sugerir na próxima mamada?</div>'
     +seg([["mesmo","Onde terminou"],["outro","O outro lado"]], S.cfg.sideRule||"mesmo", "sideRule", "sm")+'</div>';
 
+  html+=billCard();
   html+='<div class="card" style="gap:10px"><div class="card-t">Aparência</div>'+seg([["auto","Automático"],["claro","Claro"],["escuro","Escuro"]], THEME, "theme", "sm")
     +'<div class="cap" style="font-weight:600">No automático, o app escurece das 19h às 6h.</div></div>';
 
@@ -1969,6 +1983,75 @@ byId("reportPrint").addEventListener("click", function(){ window.print(); });
    Onboarding (1º acesso)
    ===================================================================== */
 var OB={step:0, name:"", birth:"", sex:null};
+/* =====================================================================
+   Assinatura: 7 dias grátis, depois plano anual (Mercado Pago).
+   families/{fid}/billing/status
+     trialStart  – criado pelo app (só uma vez, hora do servidor)
+     plan        – "pago" | "vitalicio"   (só o robô/console escreve)
+     paidUntil   – ms; checkout:{vista,parcelado} – links (robô)
+   O robô (server/billing.js, GitHub Actions) cria os links e confirma
+   os pagamentos. Na volta do Mercado Pago o app libera na hora
+   (provisório, 2 dias) até o robô confirmar.
+   ===================================================================== */
+var TRIAL_DAYS=7, PRICE_VISTA="R$ 129", PRICE_PARC="12x de R$ 12,90";
+S.bill=null;
+(function(){ // volta do checkout
+  var q=new URLSearchParams(location.search);
+  if(q.get("pago")){
+    var st=q.get("collection_status")||q.get("status")||"";
+    if(st==="approved"){ try{ localStorage.setItem("mamei.paidPending", String(Date.now())); }catch(e){} setTimeout(function(){ toast("Pagamento aprovado! Obrigado por assinar o Mamei 💜"); },800); }
+    else if(st==="pending"||st==="in_process"){ setTimeout(function(){ toast("Pagamento em análise. Assim que aprovar, liberamos."); },800); }
+    try{ history.replaceState(null,"",location.pathname+"#f="+FID); }catch(e){}
+  }
+})();
+function watchBilling(db){
+  var ref=doc(db,"families/"+FID+"/billing/status");
+  onSnapshot(ref, function(snap){
+    if(!snap.exists()){ setDoc(ref,{trialStart:serverTimestamp()}).catch(function(e){ console.warn("billing",e); }); return; }
+    var d=snap.data()||{};
+    S.bill={ trialStart: d.trialStart&&d.trialStart.toMillis? d.trialStart.toMillis() : null, plan:d.plan||null, paidUntil:d.paidUntil||0, checkout:d.checkout||null };
+    if(d.plan) { try{ localStorage.removeItem("mamei.paidPending"); }catch(e){} }
+    render();
+  }, function(e){ console.warn("billing",e); });
+}
+function billState(){
+  if(S.mode!=="sync" || !S.bill || !S.bill.trialStart) return {s:"ok"};
+  var b=S.bill, now=Date.now();
+  if(b.plan==="vitalicio") return {s:"vitalicio"};
+  if(b.plan==="pago" && b.paidUntil>now) return {s:"pago", until:b.paidUntil};
+  var pend=0; try{ pend=+localStorage.getItem("mamei.paidPending")||0; }catch(e){}
+  if(pend && now-pend<2*D) return {s:"pago", pending:true};
+  var end=b.trialStart+TRIAL_DAYS*D;
+  if(now<end) return {s:"trial", left:Math.max(1,Math.ceil((end-now)/D))};
+  return {s:"fim", renew: b.plan==="pago"};
+}
+function payButtons(){
+  var c=S.bill&&S.bill.checkout;
+  if(!c||!c.vista) return '<div class="card" style="gap:6px"><div style="font-weight:800">Preparando seu link de pagamento…</div><div class="cap" style="font-weight:600">Leva alguns minutinhos. Pode fechar e voltar daqui a pouco.</div></div>';
+  return '<a class="opt hot" href="'+esc(c.parcelado||c.vista)+'"><span>No cartão</span><b>'+PRICE_PARC+'</b><span>1 ano de Mamei</span><span class="btn go">Assinar no cartão</span></a>'
+    +'<a class="opt" href="'+esc(c.vista)+'"><span>À vista, no Pix ou cartão</span><b>'+PRICE_VISTA+'</b><span>1 ano de Mamei, menos de R$ 11 por mês</span><span class="btn min go">Pagar à vista</span></a>';
+}
+function renderPaywall(){
+  var el=byId("paywall"); if(!el) return;
+  var st=billState();
+  if(st.s!=="fim"){ el.hidden=true; document.body.classList.remove("pw-lock"); return; }
+  el.hidden=false;
+  el.innerHTML='<div class="pw"><div style="font-size:44px">🌙</div>'
+    +'<h2>'+(st.renew? "Seu ano de Mamei acabou" : "Seus 7 dias grátis acabaram")+'</h2>'
+    +'<div class="muted" style="font-weight:600;line-height:1.5">Tá tudo guardado: o diário'+(S.cfg.name? " do "+esc(S.cfg.name):"")+', os gráficos e a família. Assine pra continuar registrando.</div>'
+    +'<ul><li>✓ Mamadas, sono e fraldas com um toque</li><li>✓ Família toda no mesmo diário</li><li>✓ Lembretes, gráficos e relatório pro pediatra</li><li>✓ Calma, dicas do dia e curvas da OMS</li></ul>'
+    +payButtons()
+    +'<div class="cap" style="font-weight:600;text-align:center;line-height:1.5">Pagamento seguro pelo Mercado Pago. Já pagou? Pode levar alguns minutos pra liberar.<br>Dúvidas: contato@mamei.com.br</div></div>';
+}
+function billCard(){
+  var st=billState();
+  if(st.s==="trial") return '<div class="card" style="gap:10px"><div class="between"><div class="card-t">Teste grátis</div><div class="cap" style="font-weight:800">'+(st.left===1?"último dia":"faltam "+st.left+" dias")+'</div></div>'
+    +'<div class="cap" style="font-weight:600;line-height:1.5">Depois: '+PRICE_PARC+' ou '+PRICE_VISTA+' à vista, por 1 ano.</div>'
+    +(S.bill&&S.bill.checkout&&S.bill.checkout.vista? '<a class="btn min" href="'+esc(S.bill.checkout.parcelado||S.bill.checkout.vista)+'" style="text-decoration:none;text-align:center">Assinar agora</a>':'')+'</div>';
+  if(st.s==="pago") return '<div class="card" style="gap:4px"><div class="card-t">Mamei assinado 💜</div><div class="cap" style="font-weight:600">'+(st.pending? "Pagamento recebido, confirmando…" : "Válido até "+fmtDate(st.until))+'</div></div>';
+  return '';
+}
+
 function maybeOnboarding(){
   var seen=false; try{ seen=!!localStorage.getItem("mamei.onboarded") || !!localStorage.getItem("bebe.onboarded"); }catch(e){}
   if(seen || !byId("ob").hidden) return;

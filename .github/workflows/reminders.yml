@@ -1,4 +1,4 @@
-name: Lembretes push
+name: Lembretes push e assinaturas
 
 # Roda a cada ~15 min (o GitHub pode atrasar um pouco em horários de pico).
 # Também dá pra rodar na mão em Actions → "Lembretes push" → Run workflow.
@@ -31,3 +31,10 @@ jobs:
           VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
           VAPID_SUBJECT: "mailto:contato@mamei.com.br"
         run: node send-reminders.js
+      - name: Assinaturas (Mercado Pago)
+        if: always()
+        working-directory: server
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          MP_ACCESS_TOKEN: ${{ secrets.MP_ACCESS_TOKEN }}
+        run: node billing.js
