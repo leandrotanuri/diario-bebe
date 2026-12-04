@@ -29,5 +29,5 @@ jobs:
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
-          VAPID_SUBJECT: "mailto:leandro.tanuri@outlook.com"
+          VAPID_SUBJECT: "mailto:contato@mamei.com.br"
         run: node send-reminders.js

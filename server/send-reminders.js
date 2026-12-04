@@ -11,7 +11,7 @@ const webpush = require("web-push");
 
 const VAPID_PUBLIC = "BKguBdO2ENxkRojUG8C_tFToB-6ijzOhCD8g_Z0dZqXiIXeiJC1ORqRq2SlGolnknt8Y5okOz9bhjFepEgy8KiQ";
 const VAPID_PRIVATE = process.env.VAPID_PRIVATE;
-const SUBJECT = process.env.VAPID_SUBJECT || "mailto:leandro.tanuri@outlook.com";
+const SUBJECT = process.env.VAPID_SUBJECT || "mailto:contato@mamei.com.br";
 
 if (!VAPID_PRIVATE) { console.error("Faltou o segredo VAPID_PRIVATE."); process.exit(1); }
 if (!process.env.FIREBASE_SERVICE_ACCOUNT) { console.error("Faltou o segredo FIREBASE_SERVICE_ACCOUNT."); process.exit(1); }
