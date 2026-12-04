@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mamei: vamos montar o diário do seu bebê</title>
+<meta name="description" content="Responda umas perguntinhas e o Mamei monta o diário do seu bebê do seu jeito. Leva 1 minuto.">
+<meta name="theme-color" content="#14111F">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../../icons/mamei-favicon-32.png">
+<link rel="apple-touch-icon" href="../../icons/mamei-apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#14111F; --card:#FBF7F2; --card2:#F3ECE4; --ink:#2B2633; --muted:#6E6677; --line:#E7DED4;
+  --moon:#F7CDA9; --moon2:#E89F7C; --brand:#5E4690; --lav:#E6DCFA; --pea:#FBDCCB;
+  --serif:"Fraunces",Georgia,serif; --sans:Nunito,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);-webkit-font-smoothing:antialiased;display:flex;align-items:center;justify-content:center;
+  padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+  background-image:radial-gradient(600px 400px at 80% 0%,rgba(247,205,169,.14),transparent 60%),radial-gradient(700px 500px at 0% 100%,rgba(201,181,246,.12),transparent 60%)}
+.shell{width:100%;max-width:440px;height:min(820px,calc(100svh - 32px));min-height:560px;background:var(--card);border-radius:30px;box-shadow:0 40px 90px -40px rgba(0,0,0,.9);display:flex;flex-direction:column;overflow:hidden;position:relative}
+.top{display:flex;align-items:center;gap:12px;padding:18px 20px 6px}
+.back{width:40px;height:40px;border-radius:50%;border:0;background:var(--card2);color:var(--ink);font-size:20px;cursor:pointer;flex:none}
+.back[hidden]{display:none}
+.bar{flex:1;height:6px;border-radius:99px;background:var(--card2);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--moon),var(--moon2));border-radius:99px;transition:width .4s}
+.body{flex:1;overflow-y:auto;padding:16px 24px 8px;display:flex;flex-direction:column}
+.foot{padding:12px 24px 22px;display:flex;flex-direction:column;gap:10px}
+h1,h2{font-family:var(--serif);font-weight:400;line-height:1.12;letter-spacing:-.01em;margin:0 0 10px}
+h1{font-size:32px} h2{font-size:26px}
+em{font-style:italic;color:#B5643F}
+p{margin:0 0 12px}
+.muted{color:var(--muted)}
+.small{font-size:13.5px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;border-radius:999px;padding:17px 22px;font:800 16px var(--sans);cursor:pointer;text-decoration:none;transition:transform .12s,opacity .2s}
+.btn:active{transform:scale(.98)}
+.btn-moon{background:linear-gradient(135deg,var(--moon),var(--moon2));color:#2A1B22}
+.btn-moon:disabled{opacity:.4;cursor:default}
+.link{background:none;border:0;color:var(--muted);font:700 14px var(--sans);text-decoration:underline;cursor:pointer;padding:6px;text-align:center}
+.opts{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border:2px solid var(--line);border-radius:18px;padding:14px 16px;font:700 15.5px var(--sans);color:var(--ink);cursor:pointer;transition:border-color .15s,background .15s}
+.opt .e{font-size:22px;flex:none;width:28px;text-align:center}
+.opt[aria-pressed="true"]{border-color:var(--brand);background:var(--lav)}
+.opt.multi::after{content:"";margin-left:auto;width:22px;height:22px;border-radius:7px;border:2px solid var(--line);flex:none}
+.opt.multi[aria-pressed="true"]::after{background:var(--brand);border-color:var(--brand);box-shadow:inset 0 0 0 4px var(--lav)}
+.field{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.field label{font-weight:800;font-size:14px}
+.field input{font:600 17px var(--sans);padding:15px 16px;border-radius:16px;border:2px solid var(--line);background:#fff;color:var(--ink);width:100%}
+.field input:focus{outline:none;border-color:var(--brand)}
+.err{color:#B3402A;font-weight:700;font-size:13.5px;min-height:20px}
+.check{display:flex;gap:12px;align-items:flex-start;background:#fff;border:2px solid var(--line);border-radius:18px;padding:14px;margin-top:10px;cursor:pointer;font-size:14px;font-weight:600}
+.check a{color:var(--brand);font-weight:800}
+.check input{width:22px;height:22px;accent-color:var(--brand);flex:none;margin:1px 0 0}
+.tag{display:block;font-size:11px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:4px}
+.hero{margin:-16px -24px 18px;height:250px;position:relative;overflow:hidden;background:linear-gradient(180deg,#1E1938,#3A2C63)}
+.hero svg{position:absolute;inset:0;width:100%;height:100%}
+.feel{flex:1;display:flex;flex-direction:column;justify-content:center}
+.feel .big{font-family:var(--serif);font-size:28px;line-height:1.2;margin-bottom:14px}
+.quote{border-left:3px solid var(--moon2);padding:4px 0 4px 14px;font-weight:700;margin:6px 0 14px}
+.loading{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:18px}
+.spin{width:86px;height:86px;border-radius:50%;border:6px solid var(--card2);border-top-color:var(--moon2);animation:r 1s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+.steps-l{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px;font-weight:700;color:var(--muted)}
+.steps-l li.on{color:var(--ink)} .steps-l li.on::before{content:"✓ ";color:var(--brand)}
+.plan{display:flex;flex-direction:column;gap:10px;margin:10px 0 6px}
+.pitem{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px}
+.pitem .e{font-size:22px;width:40px;height:40px;border-radius:12px;background:var(--pea);display:flex;align-items:center;justify-content:center;flex:none}
+.pitem b{display:block}
+.pitem span{color:var(--muted);font-size:14px}
+.chip{display:inline-block;align-self:flex-start;background:var(--lav);color:var(--brand);font-weight:800;font-size:13px;padding:5px 12px;border-radius:99px;margin-bottom:12px}
+.fade{animation:f .35s ease}
+@keyframes f{from{opacity:0;transform:translateY(8px)}}
+@media (prefers-reduced-motion:reduce){.fade,.spin{animation:none}.bar i{transition:none}}
+@media (max-width:480px){
+  body{padding:0;align-items:stretch}
+  .shell{max-width:none;height:100svh;min-height:0;border-radius:0}
+}
+</style>
+</head>
+<body>
+<main class="shell" aria-live="polite">
+  <div class="top"><button class="back" id="back" aria-label="Voltar" hidden>←</button><div class="bar" aria-hidden="true"><i id="bar"></i></div></div>
+  <div class="body" id="body"></div>
+  <div class="foot" id="foot"></div>
+</main>
+
+<script type="module">
+/* ============================================================
+   Quiz de boas-vindas do Mamei.
+   Monta um "plano" pelo que a pessoa conta e salva o lead em
+   Firestore: coleção  leads  (só criação; ninguém lê pelo site).
+   Se o Firebase falhar, guarda localmente e segue o fluxo.
+   ============================================================ */
+const APP_URL = "../../";
+const A = {}; // respostas
+let i = 0, hist = [];
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const bebe = () => A.bebeNome ? esc(A.bebeNome) : (A.nasceu === "nao" ? "seu bebê" : "o bebê");
+const doBebe = () => A.bebeNome ? "do " + esc(A.bebeNome) : "do seu bebê";
+
+// utm / origem
+const qs = new URLSearchParams(location.search);
+const origem = {}; ["utm_source","utm_medium","utm_campaign","utm_content","utm_term","ref"].forEach(k => { if (qs.get(k)) origem[k] = qs.get(k).slice(0,100); });
+
+function idade(){
+  if (!A.data) return null;
+  const d = Math.floor((Date.now() - new Date(A.data + "T12:00:00").getTime()) / 864e5);
+  return d;
+}
+function idadeTxt(d){
+  if (d == null) return "";
+  if (d < 0) { const s = Math.ceil(-d / 7); return "faltam " + s + (s === 1 ? " semana" : " semanas"); }
+  if (d < 14) return d + (d === 1 ? " dia" : " dias");
+  if (d < 60) { const s = Math.floor(d / 7); return s + " semanas"; }
+  const m = Math.floor(d / 30.44); return m + (m === 1 ? " mês" : " meses");
+}
+
+const DESAFIOS = [
+  ["ultima","🍼","Não lembro quando foi a última mamada"],
+  ["lado","🤱","Esqueço qual peito foi o último"],
+  ["sono","😴","O sono tá uma bagunça"],
+  ["janela","⏰","Não sei a hora certa de pôr pra dormir"],
+  ["reveza","🔄","A gente se perde no revezamento"],
+  ["choro","😢","Choro que não passa"],
+  ["pediatra","🩺","O pediatra pergunta e eu não sei responder"],
+  ["cansaco","🥱","O cansaço tá pesado"],
+];
+const FEEL = {
+  ultima:"Às 3 da manhã ninguém lembra se foi às 1h ou às 2h. E não precisa: é pra isso que o Mamei existe.",
+  lado:"Alfinete na alça, elástico no pulso… Quase todo mundo já tentou. Agora o celular lembra por você.",
+  sono:"Sono de recém-nascido parece não ter lógica. Quando você anota, o padrão começa a aparecer.",
+  janela:"Cada idade tem uma janela acordado. O Mamei calcula a do seu bebê e avisa quando ela tá acabando.",
+  reveza:"Quando duas pessoas cuidam, uma pergunta não pode faltar: “ele já mamou?”. No Mamei, as duas sabem.",
+  choro:"Choro que não passa cansa qualquer um. Ruído branco, chuveiro e luz baixa ajudam mais do que parece.",
+  pediatra:"“Quantas mamadas por dia?” Agora você vai chegar na consulta com a resposta na mão.",
+  cansaco:"Você tá fazendo muito. Tirar a rotina da cabeça já é um descanso.",
+};
+const PLANO = {
+  ultima:["🍼","Última mamada sempre à vista","Um toque registra e a tela Hoje mostra há quanto tempo foi."],
+  lado:["🤱","Cronômetro do peito","Troca de lado no mesmo cronômetro e sugere por qual começar."],
+  sono:["😴","Sono organizado","Soneca e noturno separados, e dá pra corrigir o horário depois."],
+  janela:["⏰","Janela de sono pela idade","Avisa quando chegam os sinais de sono e a hora de ninar."],
+  reveza:["👨‍👩‍👧","Família no mesmo diário","Cada um registra do próprio celular e todo mundo vê na hora."],
+  choro:["🌧️","Calma","7 sons de ninar, playlists no Spotify e luz noturna."],
+  pediatra:["🩺","Relatório pro pediatra","Resumo com gráficos pra mostrar na consulta ou mandar no WhatsApp."],
+  cansaco:["🔔","Lembretes no celular","Avisa a hora da mamada e o fim da janela de sono, mesmo com o app fechado."],
+};
+
+// ---------- passos ----------
+const S = [
+  { id:"intro", hideBar:true, render(){
+      return `<div class="hero" aria-hidden="true">${moonSvg()}</div>
+        <span class="chip">Leva 1 minuto</span>
+        <h1>Vamos montar o diário ${A.bebeNome ? "do " + esc(A.bebeNome) : "do seu bebê"}</h1>
+        <p class="muted">Conta um pouquinho da rotina de vocês e o Mamei já começa do jeito que vocês precisam.</p>`; },
+    foot(){ return `<button class="btn btn-moon" data-go>Começar</button><a class="link" href="${APP_URL}">Já uso o Mamei: abrir o app</a>`; } },
+
+  { id:"consent", render(){
+      return `<h2>O que você contar aqui fica com a gente</h2>
+        <p class="muted">As respostas servem pra montar o diário e mandar dicas da fase do bebê. A gente não vende nem compartilha seus dados.</p>
+        <label class="check"><input type="checkbox" id="c1" ${A.consent?"checked":""}><span>Concordo com o uso das minhas respostas e do meu contato pra montar o diário, conforme a <a href="../privacidade/" target="_blank" rel="noopener">política de privacidade</a>.<span class="tag">Obrigatório</span></span></label>
+        <label class="check"><input type="checkbox" id="c2" ${A.marketing?"checked":""}><span>Quero receber dicas da fase do bebê por e-mail e WhatsApp.<span class="tag">Opcional</span></span></label>
+        <div class="err" id="err"></div>`; },
+    valid(){ A.consent = $("c1").checked; A.marketing = $("c2").checked; return A.consent || "Marque a primeira caixa pra continuar."; } },
+
+  { id:"papel", single:"papel", q:"Oi! Pra começar: quem é você na vida do bebê?",
+    opts:[["mae","👩","Sou a mãe"],["pai","👨","Sou o pai"],["avo","👵","Sou avó ou avô"],["cuidador","🧸","Sou babá ou cuido dele"],["outro","💜","Outro"]] },
+
+  { id:"nome", render(){
+      return `<h2>Que bom ter você aqui! Como você gosta de ser ${A.papel==="mae"?"chamada":A.papel==="pai"?"chamado":"chamada(o)"}?</h2>
+        <div class="field"><label for="nome">Seu primeiro nome</label><input id="nome" autocomplete="given-name" maxlength="40" value="${esc(A.nome||"")}"></div><div class="err" id="err"></div>`; },
+    valid(){ A.nome = $("nome").value.trim(); return A.nome.length >= 2 || "Escreve seu nome pra continuar."; } },
+
+  { id:"nasceu", single:"nasceu", q: () => `${esc(A.nome)}, o bebê já nasceu?`,
+    opts:[["sim","👶","Já nasceu"],["nao","🤰","Ainda não, tá na barriga"]] },
+
+  { id:"bebe", render(){
+      const nasc = A.nasceu !== "nao";
+      return `<h2>${nasc ? "Conta do bebê" : "Que fase linda! Conta do bebê"}</h2>
+        <div class="field"><label for="bn">Nome do bebê</label><input id="bn" maxlength="40" placeholder="${nasc?"":"Se já tiver escolhido"}" value="${esc(A.bebeNome||"")}"></div>
+        <div class="field"><label for="bd">${nasc ? "Data de nascimento" : "Data prevista do parto"}</label><input id="bd" type="date" value="${esc(A.data||"")}"></div>
+        <div class="err" id="err"></div>`; },
+    valid(){ A.bebeNome = $("bn").value.trim(); A.data = $("bd").value;
+      if (A.nasceu !== "nao" && !A.bebeNome) return "Escreve o nome do bebê.";
+      if (!A.data) return A.nasceu === "nao" ? "Coloca a data prevista (pode ser aproximada)." : "Coloca a data de nascimento.";
+      const d = idade(); if (A.nasceu !== "nao" && (d < 0 || d > 1100)) return "Confere a data de nascimento.";
+      if (A.nasceu === "nao" && (d > 0 || d < -300)) return "Confere a data prevista.";
+      return true; } },
+
+  { id:"idade", feel:true, render(){
+      const d = idade();
+      if (A.nasceu === "nao") return `<div class="feel"><div class="big">${esc(A.bebeNome || "O bebê")} tá chegando: ${idadeTxt(d)}.</div><p class="muted">Deixa o diário pronto agora. No dia que ${A.bebeNome?"ele ou ela":"o bebê"} chegar, você só aperta e começa a registrar.</p></div>`;
+      const fase = d < 30 ? "Nas primeiras semanas, mamar a cada 2 ou 3 horas é normal, de dia e de noite." :
+                   d < 120 ? "Nessa fase as sonecas começam a ganhar um ritmo, e a janela acordado ainda é curtinha." :
+                   d < 365 ? "Agora a rotina começa a se firmar. Anotar ajuda a ver o que funciona pro seu bebê." :
+                   "A rotina já tem cara própria. O diário ajuda a acompanhar sono, alimentação e marcos.";
+      return `<div class="feel"><div class="big">${bebe()} tem ${idadeTxt(d)}.</div><p class="muted">${fase}</p></div>`; } },
+
+  { id:"desafios", multi:"desafios", q:"O que mais pega na rotina hoje?", sub:"Pode marcar mais de uma.", opts:DESAFIOS },
+
+  { id:"desafiosFeel", feel:true, render(){
+      const ds = (A.desafios||[]).slice(0,2);
+      return `<div class="feel"><div class="big">Que bom que você contou, ${esc(A.nome)}.</div>${ds.map(k=>`<p class="quote">${esc(FEEL[k])}</p>`).join("")}<p class="muted">Vou levar tudo isso em conta no diário ${doBebe()}.</p></div>`; } },
+
+  { id:"anota", single:"anota", q:"E hoje, como vocês anotam a rotina?",
+    opts:[["cabeca","🧠","Na cabeça, do jeito que dá"],["papel","📝","Bloco de notas ou papel"],["app","📱","Em outro app"],["nada","🤷","Ainda não anoto"]] },
+
+  { id:"apoio", multi:"apoio", q:"Quem cuida junto com você?", sub:"Pode marcar mais de uma.",
+    opts:[["so","🙋","Só eu, na maior parte do tempo"],["parceiro","💑","Meu parceiro ou parceira"],["avos","👵","Avós"],["baba","🧸","Babá"],["creche","🏫","Creche ou berçário"]] },
+
+  { id:"objetivo", single:"objetivo", q:"Se o Mamei pudesse te dar uma coisa agora, qual seria?",
+    opts:[["dormir","🌙","Dormir um pouco mais"],["controle","✅","Sentir que a rotina tá sob controle"],["dividir","🤝","Dividir melhor com quem cuida junto"],["pediatra","🩺","Chegar no pediatra com tudo anotado"],["calma","💛","Ficar mais tranquila(o)"]] },
+
+  { id:"contato", render(){
+      return `<h2>Pra onde a gente manda o acesso ao diário ${doBebe()}?</h2>
+        <p class="muted small">${A.marketing ? "Junto vão as dicas da fase do bebê. Nada de spam." : "Só o acesso e avisos importantes. Nada de spam."}</p>
+        <div class="field"><label for="em">Seu e-mail</label><input id="em" type="email" inputmode="email" autocomplete="email" maxlength="120" value="${esc(A.email||"")}"></div>
+        <div class="field"><label for="wa">WhatsApp <span class="muted">(opcional)</span></label><input id="wa" type="tel" inputmode="tel" autocomplete="tel" placeholder="(11) 98765-4321" maxlength="16" value="${esc(A.whatsapp||"")}"></div>
+        <div class="err" id="err"></div>`; },
+    after(){ const w=$("wa"); w.addEventListener("input",()=>{ let v=w.value.replace(/\D/g,"").slice(0,11); w.value = v.length>6? `(${v.slice(0,2)}) ${v.slice(2,v.length-4)}-${v.slice(-4)}` : v.length>2? `(${v.slice(0,2)}) ${v.slice(2)}` : v; }); },
+    valid(){ A.email = $("em").value.trim().toLowerCase(); A.whatsapp = $("wa").value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(A.email)) return "Confere o e-mail: falta o @ ou o final.";
+      const dg = A.whatsapp.replace(/\D/g,""); if (dg && (dg.length < 10 || dg.length > 11)) return "Confere o WhatsApp com DDD.";
+      return true; },
+    next: "Montar o diário" },
+
+  { id:"loading", hideBack:true, render(){
+      return `<div class="loading"><div class="spin" aria-hidden="true"></div><h2>Montando o diário ${doBebe()}</h2>
+        <ul class="steps-l" id="ls"><li>Lendo o que você contou</li><li>Ajustando pra idade ${doBebe()}</li><li>Separando os recursos certos</li></ul></div>`; },
+    foot(){ return ""; },
+    after(){ salvar(); const li=[...document.querySelectorAll("#ls li")]; li.forEach((l,k)=>setTimeout(()=>l.classList.add("on"),600+k*700)); setTimeout(()=>go(1),3000); } },
+
+  { id:"plano", hideBack:true, render(){
+      const ks = (A.desafios||[]).filter(k=>PLANO[k]);
+      const base = ["ultima","sono","reveza","pediatra"]; base.forEach(k=>{ if(ks.length<3 && !ks.includes(k)) ks.push(k); });
+      const d = idade();
+      return `<span class="chip">${A.nasceu==="nao" ? "Pronto pra quando chegar" : esc(idadeTxt(d))}</span>
+        <h2>${esc(A.nome)}, o diário ${doBebe()} tá pronto</h2>
+        <p class="muted small">Pelo que você contou, é por aqui que o Mamei vai te ajudar primeiro:</p>
+        <div class="plan">${ks.slice(0,4).map(k=>{ const p=PLANO[k]; return `<div class="pitem"><span class="e">${p[0]}</span><div><b>${esc(p[1])}</b><span>${esc(p[2])}</span></div></div>`; }).join("")}</div>
+        <p class="muted small">É grátis pra começar e funciona direto no navegador. Depois é só colocar na tela inicial.</p>`; },
+    foot(){
+      const p = new URLSearchParams(); if (A.bebeNome) p.set("bebe", A.bebeNome); if (A.data && A.nasceu!=="nao") p.set("nasc", A.data);
+      return `<a class="btn btn-moon" href="${APP_URL}${p.toString()?"?"+esc(p.toString()):""}">Abrir o diário ${doBebe()}</a>`; } },
+];
+
+// ---------- render ----------
+function render(){
+  const s = S[i];
+  $("bar").style.width = Math.round(i / (S.length - 1) * 100) + "%";
+  $("back").hidden = i === 0 || s.hideBack;
+  let html = "", foot = "";
+  if (s.render) html = s.render();
+  else {
+    const q = typeof s.q === "function" ? s.q() : s.q, sel = s.single ? A[s.single] : (A[s.multi] || []);
+    html = `<h2>${q}</h2>${s.sub?`<p class="muted small">${s.sub}</p>`:""}<div class="opts">${s.opts.map(o=>{
+      const on = s.single ? sel === o[0] : sel.includes(o[0]);
+      return `<button class="opt${s.multi?" multi":""}" data-v="${o[0]}" aria-pressed="${on}"><span class="e">${o[1]}</span>${esc(o[2])}</button>`; }).join("")}</div><div class="err" id="err"></div>`;
+  }
+  foot = s.foot ? s.foot() : (s.single && !s.render ? "" : `<button class="btn btn-moon" data-go>${s.next || "Continuar"}</button>`);
+  const b = $("body"); b.innerHTML = `<div class="fade" style="display:flex;flex-direction:column;flex:1">${html}</div>`; b.scrollTop = 0;
+  $("foot").innerHTML = foot;
+  if (s.after) s.after();
+  const f = b.querySelector("input:not([type=checkbox])"); if (f && !f.value && window.innerWidth > 600) f.focus();
+}
+function go(d){
+  if (d > 0) {
+    const s = S[i];
+    if (s.valid) { const r = s.valid(); if (r !== true) { const e=$("err"); if (e) e.textContent = r; return; } }
+    if (s.multi && !(A[s.multi]||[]).length) { $("err").textContent = "Marque pelo menos uma pra continuar."; return; }
+    hist.push(i); i = Math.min(S.length - 1, i + 1);
+  } else { i = hist.length ? hist.pop() : 0; }
+  render();
+  try { sessionStorage.setItem("mamei.quiz", JSON.stringify({ i, hist, A })); } catch(e) {}
+}
+document.addEventListener("click", (ev) => {
+  const t = ev.target.closest("button"); if (!t) return;
+  if (t.id === "back") return go(-1);
+  if (t.hasAttribute("data-go")) return go(1);
+  if (t.classList.contains("opt")) {
+    const s = S[i], v = t.dataset.v;
+    if (s.single) { A[s.single] = v; render(); setTimeout(()=>go(1), 220); }
+    else { const a = A[s.multi] = A[s.multi] || []; const k = a.indexOf(v); k >= 0 ? a.splice(k,1) : a.push(v); t.setAttribute("aria-pressed", k < 0); $("err").textContent = ""; }
+  }
+});
+document.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target.tagName === "INPUT") { ev.preventDefault(); go(1); } });
+
+// ---------- salvar lead ----------
+let salvo = false;
+async function salvar(){
+  if (salvo) return; salvo = true;
+  const lead = {
+    nome: A.nome || "", papel: A.papel || "", bebeNome: A.bebeNome || "", nasceu: A.nasceu === "sim",
+    dataBebe: A.data || "", desafios: A.desafios || [], anota: A.anota || "", apoio: A.apoio || [], objetivo: A.objetivo || "",
+    email: A.email || "", whatsapp: (A.whatsapp || "").replace(/\D/g,""), consentimento: !!A.consent, marketing: !!A.marketing,
+    origem, pagina: location.pathname.slice(0,100), versao: 1,
+  };
+  try {
+    const [{ initializeApp }, { getAuth, signInAnonymously }, fs, { firebaseConfig }] = await Promise.all([
+      import("https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js"),
+      import("https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js"),
+      import("https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js"),
+      import("../../firebase-config.js"),
+    ]);
+    const app = initializeApp(firebaseConfig, "quiz");
+    await signInAnonymously(getAuth(app));
+    await fs.addDoc(fs.collection(fs.getFirestore(app), "leads"), { ...lead, criadoEm: fs.serverTimestamp() });
+    try { sessionStorage.removeItem("mamei.quiz"); } catch(e) {}
+  } catch (e) {
+    console.warn("[quiz] não salvou o lead no Firebase:", e && e.message);
+    try { const q = JSON.parse(localStorage.getItem("mamei.leadsPendentes") || "[]"); q.push({ ...lead, ts: Date.now() }); localStorage.setItem("mamei.leadsPendentes", JSON.stringify(q.slice(-5))); } catch(_) {}
+  }
+}
+
+function moonSvg(){
+  let st = "", s = 7;
+  for (let k = 0; k < 40; k++) { s = s * 16807 % 2147483647; const x = s % 440; s = s * 16807 % 2147483647; const y = s % 250; s = s * 16807 % 2147483647; st += `<circle cx="${x}" cy="${y}" r="${(s%3)/2+.6}" fill="#fff" opacity="${.3+(s%5)/10}"/>`; }
+  return `<svg viewBox="0 0 440 250" preserveAspectRatio="xMidYMid slice">${st}
+    <circle cx="300" cy="96" r="70" fill="#F7CDA9" opacity=".18"/><circle cx="300" cy="96" r="52" fill="#F7CDA9"/><circle cx="324" cy="80" r="46" fill="#2C2350"/>
+    <path d="M0 210 Q110 175 220 205 T440 195 V250 H0Z" fill="#FBF7F2"/>
+    <g transform="translate(118 132)"><ellipse cx="40" cy="70" rx="58" ry="10" fill="#000" opacity=".12"/>
+      <path d="M-6 58 Q40 20 86 58 Z" fill="#C9B5F6"/><rect x="-10" y="56" width="100" height="14" rx="7" fill="#9D86D8"/>
+      <circle cx="26" cy="40" r="15" fill="#FBDCCB"/><path d="M14 36 q4-4 8 0 M30 36 q4-4 8 0" stroke="#6E4A3A" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <path d="M40 46 Q62 34 80 52 L80 58 L38 58 Z" fill="#F3ECE4"/><text x="70" y="22" font-family="Fraunces,serif" font-size="18" fill="#F7CDA9">z</text><text x="82" y="8" font-family="Fraunces,serif" font-size="13" fill="#F7CDA9" opacity=".8">z</text></g></svg>`;
+}
+
+// volta de onde parou (recarregou a página sem querer)
+try { const sv = JSON.parse(sessionStorage.getItem("mamei.quiz") || "null"); if (sv && sv.A && sv.i > 0 && sv.i < S.length - 2) { Object.assign(A, sv.A); i = sv.i; hist = sv.hist || []; } } catch(e) {}
+render();
+</script>
+</body>
+</html>

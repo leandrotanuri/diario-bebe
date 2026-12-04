@@ -43,20 +43,35 @@ Copie os valores do `firebaseConfig` que apareceu e cole em **`firebase-config.j
 
 ## Passo 3 — Regras de segurança do Firestore
 
-No Console → **Firestore Database** → aba **Regras** → cole isto → **Publicar**:
+No Console → **Firestore Database** → aba **Regras** → apague tudo, cole isto → **Publicar**:
 
 ```
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Só quem está autenticado (login anônimo do app) acessa,
-    // e só dentro de uma "família" (o id secreto que vai no link).
-    match /families/{fid}/{document=**} {
+    // Diários: só quem está logado (login anônimo do app) e só DENTRO de uma
+    // família (o id secreto do link). Ninguém consegue listar as famílias.
+    match /families/{fid}/{sub}/{rest=**} {
       allow read, write: if request.auth != null;
+    }
+
+    // Quiz do site (site/comecar/): visitante só pode CRIAR um lead.
+    // Ninguém lê, edita ou apaga pelo site. Você vê os leads no Console (Firestore > leads).
+    match /leads/{id} {
+      allow create: if request.auth != null
+        && request.resource.data.email is string
+        && request.resource.data.email.size() < 120
+        && request.resource.data.consentimento == true
+        && request.resource.data.keys().size() < 25;
+      allow read, update, delete: if false;
     }
   }
 }
 ```
+
+O servidor dos lembretes usa a conta de serviço do Firebase, que não passa por essas regras.
+
+Pra exportar: Console → Firestore → `leads`. (Se quiser planilha automática, dá pra ligar depois.)
 
 Como funciona a privacidade: cada casal tem uma **família** com um `id` aleatório
 que fica no link (`...#f=fam-xxxxxxxx`). Só quem tem o link entra naquela família.

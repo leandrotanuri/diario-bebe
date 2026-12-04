@@ -57,6 +57,11 @@
   .col{display:flex; flex-direction:column}
   .card{background:var(--card); border:1px solid var(--line); border-radius:24px; padding:16px 18px; display:flex; flex-direction:column; gap:12px}
   .card-t{font-size:16px; font-weight:900}
+  .pred .pr{display:flex; align-items:center; gap:12px}
+  .pred .pr b{display:block; font-size:15px; font-weight:900}
+  .pred .pr small{display:block; font-size:12.5px; font-weight:700; color:var(--ink2); margin-top:1px}
+  .pred .pw{font-size:13px; font-weight:900; white-space:nowrap}
+  .pred .pw.late{opacity:.75}
   .cap{font-size:12.5px; font-weight:700; color:var(--ink2)}
   .muted{color:var(--ink2)}
   .link{font-size:13px; font-weight:800; color:var(--lavInk); background:none; border:0; padding:0}
@@ -972,12 +977,15 @@ PAGES.hoje=function(){
     var ls=lastWhere(function(e){ return e.type==="sleep" && e.endTs; });
     if(ls){
       var awM=Math.round((now-ls.endTs)/M), win=d!=null? wakeWindow(d) : null;
+      var pn=predictNap(now); if(pn && pn.how!=="age"){ var cw=Math.round(pn.ww/M); win=[Math.max(10,cw-15),cw+15]; }
       var hint= !win? "defina o nascimento p/ a janela" : awM<win[0]? "sinais de sono em ~"+(win[0]-awM)+" min" : awM<=win[1]? "hora de ninar" : "passou da janela";
       var pct= win? Math.min(100, awM/win[1]*100) : 0;
       html+='<button class="stat c-lav press" data-a="startSleep"><span class="k">'+aw()+' há</span><span class="n">'+(awM<60? awM+" min" : dur(now-ls.endTs))+'</span><span class="d">'+hint+'</span>'
-        +(win? '<span class="bar"><i style="width:'+pct.toFixed(0)+'%"></i></span><span class="cap" style="color:inherit;opacity:.8;font-size:11.5px">janela '+win[0]+'–'+win[1]+' min</span>' : '<span class="tag">Toque para iniciar sono</span>')+'</button></div>';
+        +(win? '<span class="bar"><i style="width:'+pct.toFixed(0)+'%"></i></span><span class="cap" style="color:inherit;opacity:.8;font-size:11.5px">'+(pn&&pn.how!=="age"?"janela de "+esc(babyName())+" ":"janela ")+win[0]+'–'+win[1]+' min</span>' : '<span class="tag">Toque para iniciar sono</span>')+'</button></div>';
     } else html+='<button class="stat c-lav press" data-a="startSleep"><span class="k">Sono</span><span class="n">—</span><span class="d">nenhum sono registrado</span><span class="tag">Toque para iniciar</span></button></div>';
   }
+
+  html+=predictCard(now,f,sl);
 
   var ns2=nextSide(), vd=vitDToday(), tt=tummyMinToday();
   html+='<div class="col" style="gap:10px"><div class="acts">'
@@ -1242,8 +1250,8 @@ PAGES.familia=function(){
   var lf=lastWhere(function(e){ return e.type==="feed"; });
   var iv=REM.feedIntervalMin? REM.feedIntervalMin*M : computeFeedIntervalMs();
   html+='<div class="card" style="gap:2px"><div class="card-t" style="padding-bottom:6px">Lembretes</div>'
-    +remRow("feed","🍼","pea","Hora da mamada", lf? "próxima por volta das "+hm((lf.endTs||lf.ts)+iv) : "a cada "+dur(iv))
-    +remRow("nap","😴","lav","Janela de sono", d!=null? "avisa no fim da janela ("+wakeWindow(d)[1]+" min acordado)" : "precisa da data de nascimento")
+    +remRow("feed","🍼","pea","Hora da mamada", lf? "próxima por volta das "+hm(REM.feedIntervalMin? (lf.endTs||lf.ts)+iv : (predictFeed()||{at:(lf.endTs||lf.ts)+iv}).at) : "a cada "+dur(iv))
+    +remRow("nap","😴","lav","Janela de sono", (function(){ var pn=predictNap(); if(pn&&pn.how!=="age") return "avisa quando passar da janela de "+babyName()+" (~"+durS(pn.ww)+")"; return d!=null? "avisa no fim da janela ("+wakeWindow(d)[1]+" min acordado)" : "precisa da data de nascimento"; })())
     +'<div class="row" style="padding-top:8px;flex-wrap:wrap"><div class="cap" style="font-weight:800">Intervalo da mamada</div><div style="margin-left:auto">'
     +chips([["","Auto"],[120,"2h"],[150,"2h30"],[180,"3h"]], REM.feedIntervalMin||"", "remIv")+'</div></div>'
     +'<div class="cap" style="font-weight:600;padding-top:8px">Funciona com o app aberto e fechado (push). No iPhone, instale o app na tela inicial para receber.</div></div>';
@@ -1796,6 +1804,67 @@ function computeFeedIntervalMs(){
   if(gaps.length) return Math.max(20*M, gaps.reduce(function(a,b){ return a+b; },0)/gaps.length);
   var d=ageDays(); return d!=null? feedDefaultInterval(d) : 3*H;
 }
+/* ---- Previsão da rotina: aprende com o histórico do próprio bebê (offline, sem IA externa) ---- */
+function todMin(ts){ var d=new Date(ts); return d.getHours()*60+d.getMinutes(); }
+function todDist(a,b){ var x=Math.abs(a-b)%1440; return x>720? 1440-x : x; }
+function wMedian(arr){
+  arr=arr.slice().sort(function(a,b){ return a.v-b.v; }); var tot=arr.reduce(function(s,x){ return s+x.w; },0), acc=0;
+  for(var i=0;i<arr.length;i++){ acc+=arr[i].w; if(acc>=tot/2) return arr[i].v; } return arr.length? arr[arr.length-1].v : null;
+}
+// amostras [{t: horário de referência, v: valor em ms, ts: quando}] — pesa mais o mesmo horário do dia e os dias recentes
+function learn(samples,refTs,now){
+  var tod=todMin(refTs), near=[], all=[];
+  samples.forEach(function(s){ var age=Math.max(0,(now-s.ts)/D), rw=Math.pow(.8,age), dd=todDist(todMin(s.t),tod);
+    all.push({v:s.v, w:rw}); if(dd<=120) near.push({v:s.v, w:rw*Math.exp(-Math.pow(dd/75,2))}); });
+  if(near.length>=3) return {v:wMedian(near), n:near.length, how:"tod"};
+  if(all.length>=3) return {v:wMedian(all), n:all.length, how:"all"};
+  return null;
+}
+function predictFeed(now){
+  now=now||Date.now();
+  var F=S.events.filter(function(e){ return e.type==="feed" && e.ts>now-7*D && e.ts<=now; }).sort(function(a,b){ return a.ts-b.ts; }), smp=[];
+  for(var i=1;i<F.length;i++){ var g=F[i].ts-F[i-1].ts; if(g>=20*M && g<=8*H) smp.push({t:F[i-1].ts, v:g, ts:F[i].ts}); }
+  var last=lastWhere(function(e){ return e.type==="feed"; }); if(!last) return null;
+  var r=learn(smp,last.ts,now), d=ageDays();
+  var iv= r? Math.max(20*M,r.v) : (d!=null? feedDefaultInterval(d) : 3*H);
+  return {iv:iv, at:last.ts+iv, n:r?r.n:0, how:r?r.how:"age"};
+}
+function sleepsDone(now){ return S.events.filter(function(e){ return e.type==="sleep" && e.endTs && e.ts>now-7*D; }).sort(function(a,b){ return a.ts-b.ts; }); }
+function predictNap(now){
+  now=now||Date.now();
+  var Sl=sleepsDone(now), smp=[];
+  for(var i=1;i<Sl.length;i++){ var g=Sl[i].ts-Sl[i-1].endTs; if(g>=15*M && g<=6*H) smp.push({t:Sl[i-1].endTs, v:g, ts:Sl[i].ts}); }
+  var ls=lastWhere(function(e){ return e.type==="sleep" && e.endTs; }); if(!ls) return null;
+  var r=learn(smp,ls.endTs,now), d=ageDays(), win=d!=null? wakeWindow(d) : null;
+  var ww= r? r.v : win? (win[0]+win[1])/2*M : null; if(ww==null) return null;
+  var st= r? Math.max(10*M,ww-15*M) : win? win[0]*M : ww; // começo da janela = quando os sinais costumam aparecer
+  return {ww:ww, at:ls.endTs+ww, start:ls.endTs+st, n:r?r.n:0, how:r?r.how:"age"};
+}
+function predictWake(sl,now){
+  now=now||Date.now();
+  var smp=sleepsDone(now).filter(function(e){ var x=e.endTs-e.ts; return x>=10*M && x<=14*H; }).map(function(e){ return {t:e.ts, v:e.endTs-e.ts, ts:e.endTs}; });
+  var r=learn(smp,sl.ts,now); if(!r) return null;
+  return {len:r.v, at:sl.ts+r.v, n:r.n, how:r.how};
+}
+function hmH(t){ var d=new Date(t); return d.getHours()+"h"+pad(d.getMinutes()); }
+function durS(ms){ var m=Math.round(ms/M); if(m<60) return m+" min"; return Math.floor(m/60)+"h"+(m%60? pad(m%60) : ""); }
+function inTxt(at,now){ var m=Math.round((at-now)/M); if(m>=1) return "em "+durS(m*M); if(m>-20) return "agora"; return "passou "+durS(-m*M); }
+function predWhy(p,what){ return p.how==="tod"? what+" nesse horário" : p.how==="all"? what+" (média dos últimos dias)" : "média para a idade"; }
+function predictCard(now,f,sl){
+  var rows=[], name=esc(babyName()), learned=false;
+  if(!f){ var pf=predictFeed(now);
+    if(pf){ learned=learned||pf.how!=="age"; rows.push({e:"🍼", c:"pea", t:"Próxima mamada ~"+hmH(pf.at), when:inTxt(pf.at,now), late:now-pf.at>=20*M,
+      s: pf.how==="age"? "a cada "+durS(pf.iv)+" · "+predWhy(pf) : predWhy(pf,"costuma mamar a cada "+durS(pf.iv))}); } }
+  if(sl){ var pw=predictWake(sl,now);
+    if(pw){ learned=true; rows.push({e:"🌙", c:"lav", t:"Deve acordar ~"+hmH(pw.at), when:inTxt(pw.at,now), late:now-pw.at>=20*M, s:predWhy(pw,"costuma dormir "+durS(pw.len))}); } }
+  else if(!f){ var pn=predictNap(now);
+    if(pn){ learned=learned||pn.how!=="age"; rows.push({e:"😴", c:"lav", t:"Sinais de sono ~"+hmH(pn.start), when:inTxt(pn.start,now), late:now-pn.start>=20*M,
+      s: pn.how==="age"? aw().toLowerCase()+" ~"+durS(pn.ww)+" · "+predWhy(pn) : predWhy(pn,"costuma ficar "+aw().toLowerCase()+" ~"+durS(pn.ww))}); } }
+  if(!rows.length) return "";
+  return '<div class="card pred"><div class="between"><div class="card-t">✨ Rotina de '+name+'</div><span class="cap" style="font-weight:700">previsão</span></div>'
+    +rows.map(function(r){ return '<div class="pr"><span class="sq c-'+r.c+'">'+r.e+'</span><span style="flex:1;min-width:0"><b>'+esc(r.t)+'</b><small>'+esc(r.s)+'</small></span><span class="pw t-'+r.c+(r.late?" late":"")+'">'+esc(r.when)+'</span></div>'; }).join("")
+    +'<div class="cap" style="font-weight:600">'+(learned? "Aprendido com os registros dos últimos 7 dias. Quanto mais você registra, mais certeiro fica." : "Ainda aprendendo a rotina. Registre alguns dias pra previsão ficar com a cara de "+name+".")+'</div></div>';
+}
 function isStandalone(){ try{ return matchMedia("(display-mode: standalone)").matches || navigator.standalone===true; }catch(e){ return false; } }
 function isIOS(){ var ua=navigator.userAgent||""; return /iphone|ipad|ipod/i.test(ua) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1); }
 function needsIOSInstall(){ return isIOS() && !isStandalone(); }
@@ -1821,11 +1890,11 @@ function checkReminders(){
   if(!("Notification" in window) || Notification.permission!=="granted") return;
   var name=babyName(), now=Date.now();
   if(REM.feed && !openFeed()){ var lf=lastWhere(function(e){ return e.type==="feed"; });
-    if(lf){ var ref=lf.endTs||lf.ts, iv=REM.feedIntervalMin? REM.feedIntervalMin*M : computeFeedIntervalMs();
-      if(now-ref>=iv && NST.feedRef!==ref){ notify("🍼 Hora da mamada?","Já faz "+dur(now-ref)+" que "+name+" mamou.","feed-reminder"); NST.feedRef=ref; lsSet("mamei.notifState",NST); } } }
+    if(lf){ var ref=lf.endTs||lf.ts, pf=predictFeed(now), due= REM.feedIntervalMin? ref+REM.feedIntervalMin*M : pf? pf.at : ref+computeFeedIntervalMs();
+      if(now>=due && NST.feedRef!==ref){ notify("🍼 Hora da mamada?","Já faz "+dur(now-ref)+" que "+name+" mamou.","feed-reminder"); NST.feedRef=ref; lsSet("mamei.notifState",NST); } } }
   var d=ageDays();
   if(REM.nap && d!=null && !openSleep() && !openFeed()){ var ls=lastWhere(function(e){ return e.type==="sleep" && e.endTs; });
-    if(ls){ var win=wakeWindow(d), a=now-ls.endTs; if(a>=win[1]*M && NST.napRef!==ls.endTs){ notify("😴 Janela de sono", name+" está acordado(a) há "+dur(a)+" — pode estar na hora da soneca.","nap-reminder"); NST.napRef=ls.endTs; lsSet("mamei.notifState",NST); } } }
+    if(ls){ var win=wakeWindow(d), pn=predictNap(now), a=now-ls.endTs, lim= pn&&pn.how!=="age"? pn.ww+15*M : win[1]*M; if(a>=lim && NST.napRef!==ls.endTs){ notify("😴 Janela de sono", name+" está acordado(a) há "+dur(a)+" — pode estar na hora da soneca.","nap-reminder"); NST.napRef=ls.endTs; lsSet("mamei.notifState",NST); } } }
 }
 var VAPID_PUBLIC="BKguBdO2ENxkRojUG8C_tFToB-6ijzOhCD8g_Z0dZqXiIXeiJC1ORqRq2SlGolnknt8Y5okOz9bhjFepEgy8KiQ", pushRef=null;
 function urlB64(b64){ var p="=".repeat((4-b64.length%4)%4), s=(b64+p).replace(/-/g,"+").replace(/_/g,"/"), raw=atob(s), a=new Uint8Array(raw.length); for(var i=0;i<raw.length;i++) a[i]=raw.charCodeAt(i); return a; }
