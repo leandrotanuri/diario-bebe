@@ -191,6 +191,7 @@ nav .btn{padding:10px 18px;font-size:.92rem}
 @media (max-width:900px){.homes{grid-template-columns:1fr;max-width:520px;margin-left:auto;margin-right:auto}}
 
 /* planos */
+.plans.one{grid-template-columns:minmax(0,460px);justify-content:center}
 .plans{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:50px;align-items:stretch;text-align:left}
 .plan{background:var(--card);border:1px solid var(--line);border-radius:28px;padding:32px;display:flex;flex-direction:column;position:relative}
 .plan.hot{border-color:rgba(247,205,169,.55);box-shadow:0 30px 70px -40px rgba(247,205,169,.45)}
@@ -252,7 +253,7 @@ footer a:hover{color:var(--ink)}
       <a href="#como-funciona">Como funciona</a>
       <a href="#recursos">Recursos</a>
       <a href="#por-dentro">O app por dentro</a>
-      <a href="#planos">Planos</a>
+      <a href="#planos">Preço</a>
       <a href="#perguntas">Perguntas</a>
     </div>
     <a class="btn btn-moon" href="../">Abrir o app</a>
@@ -268,7 +269,7 @@ footer a:hover{color:var(--ink)}
       <p class="sub">Pra você não precisar lembrar de tudo.</p>
       <p class="lead">Use com uma mão, às 3 da manhã, meio dormindo. O Mamei guarda os horários, lembra qual peito foi o último e mostra tudo pra família na hora.</p>
       <div class="cta-col">
-        <a class="btn btn-moon btn-big" href="comecar/">Começar grátis <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <a class="btn btn-moon btn-big" href="comecar/">Testar 7 dias grátis <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         <div class="trust"><span>Sem baixar da loja</span><span>Funciona offline</span><span>iPhone e Android</span></div>
       </div>
     </div>
@@ -539,34 +540,20 @@ footer a:hover{color:var(--ink)}
 
 <section class="paper" id="planos">
   <div class="wrap center">
-    <span class="kicker">Planos</span>
-    <h2>Comece grátis. Assine quando quiser mais.</h2>
-    <p class="lead">O essencial é de graça pra sempre.</p>
-    <div class="plans reveal">
-      <div class="plan">
-        <h3>Grátis</h3>
-        <div class="price">R$ 0</div>
-        <p class="muted">Pra rotina do dia a dia.</p>
-        <ul><li>Mamadas, sono e fraldas</li><li>Histórico do diário</li><li>Funciona offline</li><li>Modo escuro</li></ul>
-        <a class="btn btn-ghost" href="comecar/">Começar grátis</a>
-      </div>
+    <span class="kicker">Quanto custa</span>
+    <h2>7 dias grátis pra testar tudo.</h2>
+    <p class="lead">Sem plano A, B ou C. Um Mamei só, com todos os recursos liberados desde o primeiro dia.</p>
+    <div class="plans one reveal">
       <div class="plan hot">
-        <span class="tag">Recomendado</span>
-        <h3>Mamei+</h3>
+        <span class="tag">7 dias grátis</span>
+        <h3>Mamei</h3>
         <div class="price">R$ 00<small>/mês</small></div>
-        <p class="muted">Pra família toda junta.</p>
-        <ul><li>Tudo do Grátis</li><li>Família sincronizada em tempo real</li><li>Lembretes no celular</li><li>Relatório pro pediatra em PDF</li><li>Curvas da OMS e vacinas</li></ul>
-        <a class="btn btn-moon" href="#planos" aria-disabled="true">Em breve</a>
-      </div>
-      <div class="plan">
-        <h3>Mamei+ Anual</h3>
-        <div class="price">R$ 00<small>/ano</small></div>
-        <p class="muted">Economize com o plano anual.</p>
-        <ul><li>Tudo do Mamei+</li><li>Desconto no ano</li><li>Novidades antes de todo mundo</li></ul>
-        <a class="btn btn-ghost" href="#planos" aria-disabled="true">Em breve</a>
+        <p class="muted">depois do teste. Cancele quando quiser.</p>
+        <ul><li>Mamadas, sono e fraldas com um toque</li><li>Família toda no mesmo diário</li><li>Lembretes de mamada e de soneca</li><li>Resumo com gráficos e relatório pro pediatra</li><li>Curvas da OMS, marcos e vacinas</li><li>Calma: sons, Spotify e luz noturna</li><li>Dicas do dia com o clima de hoje</li></ul>
+        <a class="btn btn-moon" href="comecar/">Começar os 7 dias grátis</a>
       </div>
     </div>
-    <p class="note">Assinaturas chegando em breve. Por enquanto, tudo liberado.</p>
+    <p class="note">Nos 7 dias você usa tudo, sem pagar nada.</p>
   </div>
 </section>
 
@@ -581,7 +568,7 @@ footer a:hover{color:var(--ink)}
       <details><summary>E se eu esquecer de apertar na hora?</summary><p>Sem problema. Dá pra corrigir o horário que ele dormiu ou acordou, e editar qualquer registro depois.</p></details>
       <details><summary>Meus dados ficam seguros?</summary><p>Os registros ficam no seu diário, que só quem tem o link acessa. Não vendemos nem compartilhamos dados.</p></details>
       <details><summary>O Mamei substitui o pediatra?</summary><p>Não. Ele ajuda você a chegar na consulta com as informações organizadas, mas qualquer dúvida sobre a saúde do bebê é com o pediatra.</p></details>
-      <details><summary>Quanto custa?</summary><p>O básico é grátis. Os planos pagos estão chegando e vão liberar recursos extras pra família.</p></details>
+      <details><summary>Quanto custa?</summary><p>Os primeiros 7 dias são grátis, com tudo liberado. Depois é uma assinatura só, que dá pra cancelar quando quiser.</p></details>
     </div>
   </div>
 </section>
@@ -593,7 +580,7 @@ footer a:hover{color:var(--ink)}
     <p class="lead" style="margin-left:auto;margin-right:auto">Deixa o Mamei lembrar das horas. Você cuida do resto.</p>
     <div class="cta-col">
       <a class="btn btn-moon btn-big" href="comecar/">Abrir o Mamei grátis <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-      <div class="trust"><span>Sem cadastro chato</span><span>Grátis pra começar</span></div>
+      <div class="trust"><span>Sem cadastro chato</span><span>7 dias grátis</span></div>
     </div>
   </div>
 </section>
@@ -601,7 +588,7 @@ footer a:hover{color:var(--ink)}
 <footer>
   <div class="wrap">
     <a class="logo" href="#"><img src="../icons/logo-256.png" alt="">Mamei</a>
-    <div class="links"><a href="privacidade/">Privacidade</a><a href="#como-funciona">Como funciona</a><a href="#recursos">Recursos</a><a href="#planos">Planos</a><a href="#perguntas">Perguntas</a></div>
+    <div class="links"><a href="privacidade/">Privacidade</a><a href="#como-funciona">Como funciona</a><a href="#recursos">Recursos</a><a href="#planos">Preço</a><a href="#perguntas">Perguntas</a></div>
     <div>© 2026 Mamei</div>
   </div>
 </footer>
