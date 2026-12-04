@@ -244,7 +244,7 @@ const S = [
         <h2>${esc(A.nome)}, o diário ${doBebe()} tá pronto</h2>
         <p class="muted small">Pelo que você contou, é por aqui que o Mamei vai te ajudar primeiro:</p>
         <div class="plan">${ks.slice(0,4).map(k=>{ const p=PLANO[k]; return `<div class="pitem"><span class="e">${p[0]}</span><div><b>${esc(p[1])}</b><span>${esc(p[2])}</span></div></div>`; }).join("")}</div>
-        <p class="muted small">É grátis pra começar e funciona direto no navegador. Depois é só colocar na tela inicial.</p>`; },
+        <p class="muted small">Os primeiros 7 dias são grátis, com tudo liberado. Funciona direto no navegador, depois é só colocar na tela inicial.</p>`; },
     foot(){
       const p = new URLSearchParams(); if (A.bebeNome) p.set("bebe", A.bebeNome); if (A.data && A.nasceu!=="nao") p.set("nasc", A.data);
       return `<a class="btn btn-moon" href="${APP_URL}${p.toString()?"?"+esc(p.toString()):""}">Abrir o diário ${doBebe()}</a>`; } },
