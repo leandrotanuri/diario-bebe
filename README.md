@@ -171,3 +171,7 @@ Desde out/2026 o `index.html` é o redesenho **Mamei** (5 abas: Hoje, Diário, C
 Os dados continuam no mesmo formato (`feed/sleep/pee/poop/note/measure`), só com campos novos
 (lados E/D, ml, tipo de leite, extração, cor do cocô, perímetro cefálico…), então o servidor de lembretes
 (`server/send-reminders.js`) segue funcionando sem mudanças. `/beta/` só redireciona para a raiz.
+
+## Medição (GTM + GA4 + Meta)
+
+Banner de cookies e dataLayer em `analytics.js`; compra medida no servidor (`functions/conversions.js`). Plano de eventos e passo a passo em [`docs/medicao.md`](docs/medicao.md); container pra importar no GTM em `docs/gtm-mamei.json`.

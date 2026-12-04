@@ -27,10 +27,21 @@ jobs:
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           MP_ACCESS_TOKEN: ${{ secrets.MP_ACCESS_TOKEN }}
+          GA4_MEASUREMENT_ID: ${{ secrets.GA4_MEASUREMENT_ID }}
+          GA4_API_SECRET: ${{ secrets.GA4_API_SECRET }}
+          META_PIXEL_ID: ${{ secrets.META_PIXEL_ID }}
+          META_CAPI_TOKEN: ${{ secrets.META_CAPI_TOKEN }}
+          META_TEST_EVENT_CODE: ${{ secrets.META_TEST_EVENT_CODE }}
         run: |
           echo "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          printf 'MP_ACCESS_TOKEN=%s\n' "$MP_ACCESS_TOKEN" > functions/.env
+          {
+            printf 'MP_ACCESS_TOKEN=%s\n' "$MP_ACCESS_TOKEN"
+            # medição da compra (opcional; vazio = desligado)
+            for k in GA4_MEASUREMENT_ID GA4_API_SECRET META_PIXEL_ID META_CAPI_TOKEN META_TEST_EVENT_CODE; do
+              if [ -n "${!k}" ]; then printf '%s=%s\n' "$k" "${!k}"; fi
+            done
+          } > functions/.env
           set +e
           npx --yes firebase-tools@14 deploy --only functions --project diario-bebe-b561d --force --non-interactive 2>&1 | tee "$RUNNER_TEMP/deploy.log"
           code=${PIPESTATUS[0]}

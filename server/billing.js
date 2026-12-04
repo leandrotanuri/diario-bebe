@@ -12,9 +12,12 @@
  * 0. Famílias que já usavam o app antes da assinatura viram "fundador" (grátis).
  *
  * Segredos (env): FIREBASE_SERVICE_ACCOUNT (JSON), MP_ACCESS_TOKEN.
+ * Medição da compra (opcional): GA4_MEASUREMENT_ID, GA4_API_SECRET, META_PIXEL_ID,
+ * META_CAPI_TOKEN (ver functions/conversions.js).
  * Sem MP_ACCESS_TOKEN o script só avisa e sai (não quebra os lembretes).
  */
 const admin = require("firebase-admin");
+const { sendPurchase } = require("../functions/conversions");
 
 const TOKEN = process.env.MP_ACCESS_TOKEN;
 const SITE = process.env.APP_URL || "https://mamei.com.br/app/";
@@ -125,6 +128,7 @@ async function main() {
         checkout: admin.firestore.FieldValue.delete(), // gera links novos pra renovação daqui a 1 ano
       }, { merge: true });
       paid++;
+      if (!DRY) await sendPurchase(db, fid, pay); // GA4 + Meta, caso o aviso instantâneo tenha se perdido
     }
     if (list.length < 100) break;
   }
