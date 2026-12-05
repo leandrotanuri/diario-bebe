@@ -2109,14 +2109,16 @@ function openCheckout(plan){
   CK.plan=plan; CK.key=ckKey();
   saveAttribution();
   track("begin_checkout",{ plan:plan, value:PLANOS[plan].amount, currency:"BRL", from: byId("paywall").hidden? "familia" : "paywall" });
-  ckShell(ckSummary(plan)+'<div id="ckBrick"><div class="cap" style="text-align:center;font-weight:700;padding:30px 0">Carregando…</div></div>');
+  ckShell(ckSummary(plan)
+    +(plan==="vista"? '<div class="cap" style="font-weight:700;line-height:1.5;padding:0 4px">No Pix, o QR e o código copia e cola aparecem <b>aqui na tela</b> logo depois de tocar em Pagar. O e-mail é só pro comprovante.</div>' : '')
+    +'<div id="ckBrick"><div class="cap" style="text-align:center;font-weight:700;padding:30px 0">Carregando…</div></div>');
   loadMP().then(function(){
     if(CK.plan!==plan) return;
     CK.mp=CK.mp||new window.MercadoPago(MP_PUBLIC_KEY,{ locale:"pt-BR" });
     var pm= plan==="vista"? { bankTransfer:"all", creditCard:"all", debitCard:"all", maxInstallments:1 } : { creditCard:"all", maxInstallments:12 };
     byId("ckBrick").innerHTML="";
     return CK.mp.bricks().create("payment","ckBrick",{
-      initialization:{ amount:PLANOS[plan].amount },
+      initialization: ckEmail()? { amount:PLANOS[plan].amount, payer:{ email:ckEmail() } } : { amount:PLANOS[plan].amount },
       customization:{ paymentMethods:pm, visual:{ style:{ theme: document.documentElement.classList.contains("dark")? "dark" : "default" } } },
       callbacks:{
         onReady:function(){},
@@ -2126,7 +2128,9 @@ function openCheckout(plan){
     }).then(function(c){ CK.ctrl=c; });
   }).catch(function(e){ console.warn("checkout",e); ckFail("Não deu pra abrir o pagamento. Confere a internet."); });
 }
+function ckEmail(){ var e=""; try{ e=localStorage.getItem("mamei.email")||""; }catch(x){} return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)? e : ""; }
 function ckPay(plan,form){
+  try{ var em=form&&form.payer&&form.payer.email; if(em) localStorage.setItem("mamei.email", String(em).slice(0,120)); }catch(x){} // só neste aparelho, pra não pedir de novo
   track("add_payment_info",{ plan:plan, value:PLANOS[plan].amount, currency:"BRL", method:(form&&form.payment_method_id)||"" });
   return (S.user? S.user.getIdToken() : Promise.reject(new Error("sem login"))).then(function(tok){
     return fetch(PAY_URL,{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok },
