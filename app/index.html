@@ -2078,7 +2078,7 @@ function payButtons(){
    a Cloud Function mpPagar cria o pagamento com o preço do plano e libera
    a família na hora se aprovar. Pix aparece no Status Screen Brick e libera
    pelo webhook. Sem MP_PUBLIC_KEY o app volta pros links do Checkout Pro. */
-var MP_PUBLIC_KEY="";
+var MP_PUBLIC_KEY="APP_USR-440f0239-83e8-4842-815e-f27d8d36e3d2";
 var PAY_URL="https://southamerica-east1-diario-bebe-b561d.cloudfunctions.net/mpPagar";
 var PLANOS={ vista:{ amount:129, nome:"À vista", sub:"Pix ou cartão em 1x", preco:PRICE_VISTA },
   parcelado:{ amount:154.8, nome:"No cartão", sub:"12x sem juros, total R$ 154,80", preco:PRICE_PARC } };
