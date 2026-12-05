@@ -11,6 +11,11 @@
  * rede de segurança caso algum aviso se perca.
  *
  * URL: https://southamerica-east1-diario-bebe-b561d.cloudfunctions.net/mpWebhook
+ *
+ * mpPagar: checkout transparente (Payment Brick dentro do app). O app manda o
+ * cartão já tokenizado pelo Brick (ou o pedido de Pix); aqui o preço é fixado
+ * pelo plano (o app não escolhe valor) e o pagamento é criado no MP. Se o cartão
+ * aprova na hora, a família já é liberada aqui mesmo; o Pix libera pelo webhook.
  * Deploy: .github/workflows/deploy-functions.yml (token vem do segredo MP_ACCESS_TOKEN).
  */
 const functions = require("firebase-functions/v1");
@@ -77,4 +82,117 @@ exports.mpWebhook = functions
     }
   });
 
+// ---------- checkout transparente ----------
+const crypto = require("crypto");
+const PLANS = {
+  vista: { title: "Mamei · 1 ano", price: 129.0, maxInstallments: 1, pix: true },
+  parcelado: { title: "Mamei · 1 ano (12x)", price: 154.8, maxInstallments: 12, pix: false },
+};
+const WEBHOOK = "https://southamerica-east1-diario-bebe-b561d.cloudfunctions.net/mpWebhook?source_news=webhooks";
+const ORIGINS = ["https://mamei.com.br", "https://www.mamei.com.br", "https://leandrotanuri.github.io", "http://localhost:8080", "http://127.0.0.1:8080"];
+const clip = (v, n) => String(v == null ? "" : v).slice(0, n);
+
+// Monta o corpo do POST /v1/payments. Devolve { erro } se o pedido não bate com o plano.
+function buildPayment(fid, plano, f) {
+  const P = PLANS[plano];
+  if (!P) return { erro: "plano inválido" };
+  if (!/^[\w-]{6,64}$/.test(fid)) return { erro: "família inválida" };
+  f = f || {};
+  const pm = clip(f.payment_method_id, 40);
+  if (!pm) return { erro: "forma de pagamento faltando" };
+  const pix = pm === "pix";
+  if (pix && !P.pix) return { erro: "Pix só no plano à vista" };
+  const fp = f.payer || {};
+  const email = clip(fp.email, 120).trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { erro: "e-mail inválido" };
+  const payer = { email };
+  const idn = fp.identification || {};
+  if (idn.number) payer.identification = { type: clip(idn.type || "CPF", 10), number: String(idn.number).replace(/\D/g, "").slice(0, 20) };
+  if (fp.first_name) payer.first_name = clip(fp.first_name, 60);
+  if (fp.last_name) payer.last_name = clip(fp.last_name, 60);
+  const body = {
+    transaction_amount: P.price,
+    description: P.title,
+    payment_method_id: pm,
+    payer,
+    external_reference: fid,
+    metadata: { fid, plano, origem: "app" },
+    notification_url: WEBHOOK,
+    statement_descriptor: "MAMEI",
+    additional_info: { items: [{ id: "mamei-anual-" + plano, title: P.title, quantity: 1, unit_price: P.price }] },
+  };
+  if (!pix) {
+    const inst = Math.trunc(Number(f.installments) || 1);
+    if (inst < 1 || inst > P.maxInstallments) return { erro: "parcelas inválidas" };
+    if (!f.token) return { erro: "cartão não tokenizado" };
+    body.token = clip(f.token, 200);
+    body.installments = inst;
+    if (f.issuer_id) body.issuer_id = clip(f.issuer_id, 20);
+  }
+  return { body };
+}
+
+function cors(req, res) {
+  const o = req.get("origin") || "";
+  if (ORIGINS.includes(o)) res.set("Access-Control-Allow-Origin", o);
+  res.set("Vary", "Origin");
+  res.set("Access-Control-Allow-Methods", "POST, OPTIONS");
+  res.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  res.set("Access-Control-Max-Age", "3600");
+}
+
+exports.mpPagar = functions
+  .region("southamerica-east1")
+  .runWith({ memory: "256MB", timeoutSeconds: 30, maxInstances: 10 })
+  .https.onRequest(async (req, res) => {
+    cors(req, res);
+    if (req.method === "OPTIONS") { res.status(204).send(""); return; }
+    if (req.method !== "POST") { res.status(405).json({ erro: "método" }); return; }
+    // só quem está logado no app (login anônimo do Firebase) pode chamar
+    const auth = String(req.get("authorization") || "").replace(/^Bearer\s+/i, "");
+    try { await admin.auth().verifyIdToken(auth); } catch (e) { res.status(401).json({ erro: "sem login" }); return; }
+
+    const b = req.body || {};
+    const fid = String(b.fid || "");
+    const plano = String(b.plano || "");
+    const built = buildPayment(fid, plano, b.form);
+    if (built.erro) { res.status(400).json({ erro: built.erro }); return; }
+
+    const snap = await db.doc(`families/${fid}/billing/status`).get();
+    if (!snap.exists) { res.status(404).json({ erro: "família sem cadastro" }); return; }
+    const st = snap.data() || {};
+    if (st.plan === "vitalicio" || st.plan === "fundador") { res.status(409).json({ erro: "família já tem acesso" }); return; }
+    if (st.plan === "pago" && st.paidUntil > Date.now() + 60 * 86400000) { res.status(409).json({ erro: "assinatura já ativa" }); return; }
+
+    // a mesma chave numa nova tentativa (ex.: a rede caiu) não cobra duas vezes
+    const key = /^[\w-]{16,64}$/.test(String(b.key || "")) ? String(b.key) : crypto.randomUUID();
+    let pay;
+    try {
+      const r = await fetch("https://api.mercadopago.com/v1/payments", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + process.env.MP_ACCESS_TOKEN, "Content-Type": "application/json", "X-Idempotency-Key": key },
+        body: JSON.stringify(built.body),
+      });
+      pay = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        console.warn("mpPagar", fid, r.status, JSON.stringify(pay).slice(0, 300));
+        res.status(402).json({ erro: "recusado", detalhe: clip(pay.message, 200) });
+        return;
+      }
+    } catch (e) {
+      console.error("mpPagar", fid, e.message);
+      res.status(502).json({ erro: "Mercado Pago fora do ar" });
+      return;
+    }
+
+    let result = "";
+    try {
+      result = await applyPayment(pay);
+      if (result === "liberado") await sendPurchase(db, fid, pay);
+    } catch (e) { console.error("mpPagar liberar", fid, e.message); } // o webhook/robô liberam depois
+    console.log("mpPagar", fid, plano, pay.id, pay.status, pay.status_detail, result);
+    res.status(200).json({ id: pay.id, status: pay.status, status_detail: pay.status_detail || "", liberado: result === "liberado" });
+  });
+
+exports._buildPayment = buildPayment; // usado só nos testes
 exports._applyPayment = applyPayment; // usado só nos testes
