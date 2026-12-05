@@ -224,11 +224,21 @@
   .tl-card .b{flex:1; min-width:0} .tl-card .t{font-size:14.5px; font-weight:900} .tl-card .s{font-size:12.5px; font-weight:700; opacity:.85}
   .tl-card .d{font-size:13px; font-weight:800; flex:none}
   .ongoing .tl-card{outline:2px dashed currentColor; outline-offset:-2px}
-  .pat{display:flex; align-items:center; gap:8px}
-  .pat .lb{width:30px; font-size:11.5px; font-weight:800; color:var(--ink2); text-transform:uppercase}
-  .pat .tr{flex:1; height:24px; border-radius:7px; background:var(--card2); position:relative; overflow:hidden}
-  .pat .tr i{position:absolute; top:3px; bottom:3px; border-radius:4px}
-  .axis{display:flex; justify-content:space-between; padding-left:38px; font-size:10.5px; font-weight:800; color:var(--ink2)}
+  .pat-card{padding:16px 12px; gap:8px}
+  .pat{display:flex; align-items:center; gap:7px}
+  .pat .lb{width:30px; flex:none; display:flex; flex-direction:column; align-items:center; line-height:1.05; font-size:11px; font-weight:800; color:var(--ink2)}
+  .pat .lb b{font-size:10.5px; text-transform:uppercase}
+  .pat.today .lb{color:var(--ink)}
+  .pat .tr{flex:1; height:30px; border-radius:8px; background:var(--card2); position:relative; overflow:hidden}
+  .pat .tr s{position:absolute; top:0; bottom:0; background:var(--line)}
+  .pat .tr u{position:absolute; top:0; bottom:0; width:1px; background:var(--line)}
+  .pat .tr i{position:absolute}
+  .pat .tr i.s{top:4px; bottom:4px; border-radius:4px; background:var(--lavInk)}
+  .pat .tr i.f{top:50%; width:8px; height:8px; margin:-4px 0 0 -4px; border-radius:50%; background:var(--peaInk); box-shadow:0 0 0 2px var(--card2)}
+  .pat .tr i.now{top:0; bottom:0; width:2px; background:var(--ink)}
+  .pat .tt{width:40px; flex:none; display:flex; flex-direction:column; align-items:flex-end; line-height:1.1; font-size:10.5px; font-weight:800; color:var(--ink2)}
+  .pat .tt b{font-size:12.5px; color:var(--lavInk); font-weight:900}
+  .axis{display:flex; justify-content:space-between; padding:0 47px 0 37px; font-size:10.5px; font-weight:800; color:var(--ink2)}
   .legend{display:flex; gap:10px; font-size:12px; font-weight:800; color:var(--ink2)}
   .legend span{display:flex; align-items:center; gap:5px}
   .grid2{display:grid; grid-template-columns:1fr 1fr; gap:10px}
@@ -1063,24 +1073,29 @@ PAGES.diario=function(){
       return '<button class="tl-i t-'+v.c+(v.ongoing?" ongoing":"")+'" data-a="openEv" data-v="'+esc(v.id)+'" style="color:var(--'+(v.c==="gray"?"ink2":v.c+"Ink")+')"><span class="tl-time num" style="color:var(--ink)">'+hm(v.ts)+'</span>'
         +'<span class="tl-rail"><i></i><b></b><i></i></span><span class="tl-card c-'+v.c+'"><span class="e">'+v.e+'</span><span class="b"><span class="t" style="display:block">'+esc(v.title)+'</span><span class="s" style="display:block">'+subHtml(v)+'</span></span><span class="d">'+esc(v.dur)+'</span></span></button>'; }).join("")+'</div>';
   } else {
-    var all=allEvents(), rows='';
-    [6,5,4,3,2,1,0].forEach(function(i){ var ds=dayStart(mid,i), de=dayStart(mid,i-1), bl='';
+    var all=allEvents(), rows='', pc=function(t,ds,de){ return ((t-ds)/(de-ds)*100).toFixed(2)+"%"; };
+    [0,1,2,3,4,5,6].forEach(function(i){ var ds=dayStart(mid,i), de=dayStart(mid,i-1), bl='', tot=0, nf2=0, dd=new Date(ds);
+      // fundo: noite (0–6h e 19–24h) mais escura, linhas a cada 6h
+      bl+='<s style="left:0;width:'+(6/24*100)+'%"></s><s style="left:'+(19/24*100)+'%;width:'+(5/24*100)+'%"></s>';
+      [6,12,18].forEach(function(h){ bl+='<u style="left:'+(h/24*100)+'%"></u>'; });
       all.forEach(function(e){
-        if(e.type==="sleep"){ var a=Math.max(e.ts,ds), b=Math.min(sleepEnd(e,now),de); if(b>a) bl+='<i style="left:'+((a-ds)/(de-ds)*100).toFixed(2)+'%;width:'+((b-a)/(de-ds)*100).toFixed(2)+'%;background:var(--lavInk)"></i>'; }
-        else if(e.type==="feed" && e.ts>=ds && e.ts<de) bl+='<i style="left:'+((e.ts-ds)/(de-ds)*100).toFixed(2)+'%;width:3px;background:var(--peaInk)"></i>';
+        if(e.type==="sleep"){ var a=Math.max(e.ts,ds), b=Math.min(sleepEnd(e,now),de,now); if(b>a){ tot+=b-a; bl+='<i class="s" style="left:'+pc(a,ds,de)+';width:'+((b-a)/(de-ds)*100).toFixed(2)+'%"></i>'; } }
       });
-      if(i===0) bl+='<i style="left:'+((now-ds)/(de-ds)*100).toFixed(2)+'%;width:2px;top:0;bottom:0;background:var(--ink)"></i>';
-      rows+='<div class="pat"><span class="lb">'+(i===0?"hoje":WD[new Date(ds).getDay()])+'</span><span class="tr">'+bl+'</span></div>';
+      all.forEach(function(e){ if(e.type==="feed" && e.ts>=ds && e.ts<de){ nf2++; bl+='<i class="f" style="left:'+pc(e.ts,ds,de)+'"></i>'; } });
+      if(i===0) bl+='<i class="now" style="left:'+pc(now,ds,de)+'"></i>';
+      rows+='<div class="pat'+(i===0?" today":"")+'"><span class="lb"><b>'+(i===0?"hoje":WD[dd.getDay()])+'</b>'+dd.getDate()+'</span><span class="tr">'+bl+'</span><span class="tt"><b>'+(tot>=H? Math.floor(tot/H)+"h"+pad(Math.round(tot%H/M)) : Math.round(tot/M)+"m")+'</b>'+nf2+' 🍼</span></div>';
     });
-    html+='<div class="card" style="padding:16px 14px;gap:9px"><div class="between" style="padding:0 2px 4px"><div style="font-size:15px;font-weight:900">Últimos 7 dias</div>'
-      +'<div class="legend"><span><i style="width:10px;height:10px;border-radius:3px;background:var(--lavInk)"></i>sono</span><span><i style="width:3px;height:10px;border-radius:2px;background:var(--peaInk)"></i>mamada</span></div></div>'
+    html+='<div class="card pat-card"><div class="between" style="padding:0 2px 2px"><div style="font-size:15px;font-weight:900">Últimos 7 dias</div><div class="cap" style="font-size:11.5px;font-weight:800">total do dia</div></div>'
+      +'<div class="legend"><span><i style="width:14px;height:10px;border-radius:3px;background:var(--lavInk)"></i>dormindo</span><span><i style="width:8px;height:8px;border-radius:50%;background:var(--peaInk)"></i>mamou</span><span><i style="width:14px;height:10px;border-radius:3px;background:var(--line);outline:1px solid var(--line)"></i>noite</span></div>'
       +rows+'<div class="axis"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div></div>';
     var l24=all.filter(function(e){ return e.ts>now-D; }), s24=l24.filter(function(e){ return e.type==="sleep"; });
     var longest=0, nap=0, night=0; s24.forEach(function(e){ var x=sleepEnd(e,now)-e.ts; if(x>longest) longest=x; if((e.night!=null?e.night:isNight(e.ts))) night+=x; else nap+=x; });
     var f7=all.filter(function(e){ return e.type==="feed" && e.ts>now-7*D; }).length/7;
     var F=l24.filter(function(e){ return e.type==="feed"; }).sort(function(a,b){ return a.ts-b.ts; }), gs=[]; for(var j=1;j<F.length;j++) gs.push(F[j].ts-F[j-1].ts);
-    html+='<div class="grid2">'+kpi("Maior bloco (24h)",dur(longest),"lav")+kpi("Sonecas · noturno (24h)",dur(nap)+" · "+dur(night),"lav")
-      +kpi("Mamadas por dia (7d)",nf(f7,1),"pea")+kpi("Intervalo médio (24h)",gs.length? dur(gs.reduce(function(a,b){return a+b;},0)/gs.length):"—","pea")+'</div>';
+    html+='<div class="cap" style="font-size:13px;font-weight:800;padding:0 4px;margin-bottom:-6px">Últimas 24 horas</div>';
+    html+='<div class="grid2">'+kpi("Sono à noite",dur(night),"lav")+kpi("Sonecas de dia",dur(nap),"lav")+kpi("Maior bloco de sono",dur(longest),"lav")
+      +kpi("Intervalo entre mamadas",gs.length? dur(gs.reduce(function(a,b){return a+b;},0)/gs.length):"—","pea")+'</div>';
+    html+='<div class="cap" style="font-size:13px;font-weight:600;padding:0 4px">Média de '+nf(f7,1)+' mamadas por dia nos últimos 7 dias.</div>';
     var dd2=ageDays();
     html+='<div class="cap" style="font-size:13.5px;font-weight:600;line-height:1.5;padding:0 4px">'+(dd2!=null && dd2<56? "Nas primeiras semanas o sono ainda não tem dia e noite definidos. Um padrão costuma aparecer perto de 6 a 8 semanas." : "Cada bebê tem seu ritmo. O padrão ajuda a perceber a hora em que o sono costuma vir.")+'</div>';
   }
