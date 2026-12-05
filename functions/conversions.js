@@ -21,7 +21,7 @@ const sha = (s) => crypto.createHash("sha256").update(String(s)).digest("hex");
 
 function purchaseData(pay) {
   const value = Number(pay.transaction_amount) || 0;
-  const plan = value > 140 ? "parcelado" : "vista";
+  const plan = pay.plano || (value > 140 ? "parcelado" : "vista");
   return {
     id: String(pay.id),
     value,
@@ -30,6 +30,9 @@ function purchaseData(pay) {
     time: Math.floor((Date.parse(pay.date_approved || pay.date_created) || Date.now()) / 1000),
   };
 }
+
+const itemId = (plan) => (plan === "mensal" ? "mamei-mensal" : "mamei-anual-" + plan);
+const itemName = (plan) => (plan === "mensal" ? "Mamei mensal" : "Mamei 1 ano");
 
 async function postJson(url, body) {
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -44,7 +47,7 @@ async function sendGA4(env, fid, attr, p) {
   if (!attr.ga_cid) return "ga4: sem client_id";
   const params = {
     transaction_id: p.id, value: p.value, currency: "BRL", payment_type: p.method,
-    items: [{ item_id: "mamei-anual-" + p.plan, item_name: "Mamei 1 ano", item_variant: p.plan, price: p.value, quantity: 1 }],
+    items: [{ item_id: itemId(p.plan), item_name: itemName(p.plan), item_variant: p.plan, price: p.value, quantity: 1 }],
     engagement_time_msec: 1,
   };
   if (attr.ga_sid) params.session_id = attr.ga_sid;
@@ -71,7 +74,7 @@ async function sendMeta(env, fid, attr, p) {
       action_source: "website",
       event_source_url: "https://mamei.com.br/app/",
       user_data: user,
-      custom_data: { currency: "BRL", value: p.value, order_id: p.id, content_name: "Mamei 1 ano", content_ids: ["mamei-anual-" + p.plan], content_type: "product" },
+      custom_data: { currency: "BRL", value: p.value, order_id: p.id, content_name: itemName(p.plan), content_ids: [itemId(p.plan)], content_type: "product" },
     }],
   };
   if (env.META_TEST_EVENT_CODE) body.test_event_code = env.META_TEST_EVENT_CODE;

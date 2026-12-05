@@ -21,6 +21,7 @@
 const functions = require("firebase-functions/v1");
 const admin = require("firebase-admin");
 const { sendPurchase } = require("./conversions");
+const subs = require("./subs");
 
 admin.initializeApp();
 const db = admin.firestore();
@@ -68,6 +69,20 @@ exports.mpWebhook = functions
     const body = req.body || {};
     const type = body.type || req.query.type || req.query.topic;
     const id = (body.data && body.data.id) || req.query["data.id"] || req.query.id;
+    if (id && /^(subscription_preapproval|preapproval|subscription_authorized_payment|authorized_payment)$/.test(String(type))) {
+      // assinatura mensal: status mudou ou saiu uma cobrança recorrente
+      try {
+        const mp = subs.makeMp(process.env.MP_ACCESS_TOKEN);
+        const preId = /authorized_payment/.test(type) ? await subs.preIdFromCharge(mp, id) : id;
+        const result = preId ? await subs.syncSub(db, mp, preId) : "sem assinatura";
+        console.log("assinatura", type, id, result);
+        res.status(200).send(result);
+      } catch (e) {
+        console.error("assinatura", type, id, e.message);
+        res.status(500).send("erro");
+      }
+      return;
+    }
     if (type !== "payment" || !id) { res.status(200).send("ignorado"); return; }
     try {
       const pay = await getPayment(id);
@@ -145,12 +160,7 @@ exports.mpPagar = functions
   .region("southamerica-east1")
   .runWith({ memory: "256MB", timeoutSeconds: 30, maxInstances: 10 })
   .https.onRequest(async (req, res) => {
-    cors(req, res);
-    if (req.method === "OPTIONS") { res.status(204).send(""); return; }
-    if (req.method !== "POST") { res.status(405).json({ erro: "método" }); return; }
-    // só quem está logado no app (login anônimo do Firebase) pode chamar
-    const auth = String(req.get("authorization") || "").replace(/^Bearer\s+/i, "");
-    try { await admin.auth().verifyIdToken(auth); } catch (e) { res.status(401).json({ erro: "sem login" }); return; }
+    if (!(await guard(req, res))) return; // só quem está logado no app (login anônimo do Firebase)
 
     const b = req.body || {};
     const fid = String(b.fid || "");
@@ -163,6 +173,7 @@ exports.mpPagar = functions
     const st = snap.data() || {};
     if (st.plan === "vitalicio" || st.plan === "fundador") { res.status(409).json({ erro: "família já tem acesso" }); return; }
     if (st.plan === "pago" && st.paidUntil > Date.now() + 60 * 86400000) { res.status(409).json({ erro: "assinatura já ativa" }); return; }
+    if (st.subStatus === "authorized") { res.status(409).json({ erro: "assinatura mensal ativa: cancele antes de trocar" }); return; }
 
     // a mesma chave numa nova tentativa (ex.: a rede caiu) não cobra duas vezes
     const key = /^[\w-]{16,64}$/.test(String(b.key || "")) ? String(b.key) : crypto.randomUUID();
@@ -193,6 +204,70 @@ exports.mpPagar = functions
     console.log("mpPagar", fid, plano, pay.id, pay.status, pay.status_detail, result);
     res.status(200).json({ id: pay.id, status: pay.status, status_detail: pay.status_detail || "", liberado: result === "liberado" });
   });
+
+// login anônimo do Firebase + CORS; devolve false (e já respondeu) se não pode seguir
+async function guard(req, res) {
+  cors(req, res);
+  if (req.method === "OPTIONS") { res.status(204).send(""); return false; }
+  if (req.method !== "POST") { res.status(405).json({ erro: "método" }); return false; }
+  const auth = String(req.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  try { await admin.auth().verifyIdToken(auth); } catch (e) { res.status(401).json({ erro: "sem login" }); return false; }
+  return true;
+}
+const http = () => functions.region("southamerica-east1").runWith({ memory: "256MB", timeoutSeconds: 30, maxInstances: 10 }).https;
+
+// Assinatura mensal: cria no MP com o cartão do Card Payment Brick.
+exports.mpAssinar = http().onRequest(async (req, res) => {
+  if (!(await guard(req, res))) return;
+  const b = req.body || {};
+  const fid = String(b.fid || "");
+  if (!/^[\w-]{6,64}$/.test(fid)) { res.status(400).json({ erro: "família inválida" }); return; }
+  const ref = db.doc(`families/${fid}/billing/status`);
+  const snap = await ref.get();
+  if (!snap.exists) { res.status(404).json({ erro: "família sem cadastro" }); return; }
+  const st = snap.data() || {};
+  if (st.plan === "vitalicio" || st.plan === "fundador") { res.status(409).json({ erro: "família já tem acesso" }); return; }
+  if (st.subStatus === "authorized") { res.status(409).json({ erro: "assinatura já ativa" }); return; }
+  if (st.plan === "pago" && st.paidUntil > Date.now() + 60 * 86400000) { res.status(409).json({ erro: "plano anual ativo" }); return; }
+  const trialStart = st.trialStart && st.trialStart.toMillis ? st.trialStart.toMillis() : 0;
+  const built = subs.buildSub(fid, b.form, trialStart);
+  if (built.erro) { res.status(400).json({ erro: built.erro }); return; }
+  const mp = subs.makeMp(process.env.MP_ACCESS_TOKEN);
+  let pre;
+  try {
+    pre = await mp("/preapproval", { method: "POST", body: JSON.stringify(built.body) });
+  } catch (e) {
+    console.warn("mpAssinar", fid, e.message);
+    res.status(e.status && e.status < 500 ? 402 : 502).json({ erro: "recusado", detalhe: String((e.body && e.body.message) || "").slice(0, 200) });
+    return;
+  }
+  let result = "";
+  try { result = await subs.syncSub(db, mp, pre.id); } catch (e) { console.error("mpAssinar sync", fid, e.message); }
+  console.log("mpAssinar", fid, pre.id, pre.status, result);
+  const after = (await ref.get()).data() || {};
+  res.status(200).json({ id: pre.id, status: pre.status, next: after.subNext || 0 });
+});
+
+// Cancelar a assinatura mensal pelo app. Continua liberado até o fim do mês pago.
+exports.mpCancelar = http().onRequest(async (req, res) => {
+  if (!(await guard(req, res))) return;
+  const fid = String((req.body || {}).fid || "");
+  if (!/^[\w-]{6,64}$/.test(fid)) { res.status(400).json({ erro: "família inválida" }); return; }
+  const snap = await db.doc(`families/${fid}/billing/status`).get();
+  const st = (snap.exists && snap.data()) || {};
+  if (!st.subId) { res.status(404).json({ erro: "sem assinatura" }); return; }
+  const mp = subs.makeMp(process.env.MP_ACCESS_TOKEN);
+  try {
+    await mp("/preapproval/" + encodeURIComponent(st.subId), { method: "PUT", body: JSON.stringify({ status: "cancelled" }) });
+    const result = await subs.syncSub(db, mp, st.subId);
+    console.log("mpCancelar", fid, st.subId, result);
+    const after = (await db.doc(`families/${fid}/billing/status`).get()).data() || {};
+    res.status(200).json({ ok: true, paidUntil: after.paidUntil || 0 });
+  } catch (e) {
+    console.error("mpCancelar", fid, e.message);
+    res.status(502).json({ erro: "não deu pra cancelar agora" });
+  }
+});
 
 exports._buildPayment = buildPayment; // usado só nos testes
 exports._applyPayment = applyPayment; // usado só nos testes
