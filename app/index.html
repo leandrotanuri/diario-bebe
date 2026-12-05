@@ -173,6 +173,12 @@
   .paybox .opt span{font-size:13.5px;font-weight:700;color:var(--ink2)}
   .paybox .opt .go{margin-top:10px;align-self:stretch;text-align:center;font-size:15px;color:var(--bg)}
   .paybox .opt .go.min{color:var(--min)}
+  .paybox button.opt{font:inherit;text-align:left;width:100%;cursor:pointer}
+  .checkout{position:fixed;inset:0;z-index:105;background:var(--bg);overflow-y:auto;padding:max(20px,env(safe-area-inset-top)) 16px max(28px,env(safe-area-inset-bottom));display:flex;justify-content:center}
+  .checkout[hidden]{display:none}
+  .checkout .paybox{max-width:480px}
+  .ck-sum{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 16px;font-weight:800}
+  .ck-sum small{display:block;font-size:12.5px;font-weight:700;color:var(--ink2)}
   .paybox ul{margin:0;padding:0 0 0 2px;list-style:none;display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:14.5px}
   .banner{border-radius:18px; padding:12px 14px; font-size:13.5px; font-weight:700; display:flex; align-items:center; gap:10px; line-height:1.4}
   .banner button{margin-left:auto; flex:none; border:0; border-radius:12px; padding:8px 12px; font-weight:800; font-size:13px; background:var(--lavInk); color:var(--lav)}
@@ -465,6 +471,7 @@
 </div>
 
 <div class="paywall" id="paywall" hidden aria-live="polite"></div>
+<div class="checkout" id="checkout" hidden role="dialog" aria-modal="true" aria-label="Assinar o Mamei"></div>
 <div class="toast" id="toast" hidden><span id="toastMsg"></span><button id="toastUndo">Desfazer</button></div>
 
 <script type="module">
@@ -721,7 +728,7 @@ function boot(){
     var app=initializeApp(firebaseConfig);
     var db=initializeFirestore(app,{ localCache:persistentLocalCache({ tabManager:persistentMultipleTabManager() }) });
     var auth=getAuth(app);
-    onAuthStateChanged(auth,function(u){ if(u){ S.uid=u.uid; startSync(db); } });
+    onAuthStateChanged(auth,function(u){ if(u){ S.uid=u.uid; S.user=u; startSync(db); } });
     signInAnonymously(auth).catch(function(e){ console.warn("auth",e); startLocal(); });
     setTimeout(function(){ if(S.mode==="loading") startLocal(); }, 12000);
   }catch(e){ console.warn("firebase",e); startLocal(); }
@@ -2044,6 +2051,7 @@ function watchBilling(db){
     if(!d.plan) saveAttribution();
     S.bill={ trialStart: d.trialStart&&d.trialStart.toMillis? d.trialStart.toMillis() : null, plan:d.plan||null, paidUntil:d.paidUntil||0, checkout:d.checkout||null };
     if(d.plan) { try{ localStorage.removeItem("mamei.paidPending"); }catch(e){} }
+    if(CK.payId && String(d.paymentId)===String(CK.payId) && d.plan==="pago") ckPaid();
     render();
   }, function(e){ console.warn("billing",e); });
 }
@@ -2060,10 +2068,100 @@ function billState(){
 }
 function payButtons(){
   var c=S.bill&&S.bill.checkout;
+  if(MP_PUBLIC_KEY) return planOpts();
   if(!c||!c.vista) return '<div class="card" style="gap:6px"><div style="font-weight:800">Preparando seu link de pagamento…</div><div class="cap" style="font-weight:600">Leva alguns minutinhos. Pode fechar e voltar daqui a pouco.</div></div>';
   return '<a class="opt hot" href="'+esc(c.parcelado||c.vista)+'"><span>No cartão</span><b>'+PRICE_PARC+'</b><span>1 ano de Mamei</span><span class="btn go">Assinar no cartão</span></a>'
     +'<a class="opt" href="'+esc(c.vista)+'"><span>À vista, no Pix ou cartão</span><b>'+PRICE_VISTA+'</b><span>1 ano de Mamei, menos de R$ 11 por mês</span><span class="btn min go">Pagar à vista</span></a>';
 }
+/* Checkout transparente: o Payment Brick do Mercado Pago roda aqui dentro.
+   O cartão é tokenizado pelo Brick (o número nunca passa pelo nosso servidor);
+   a Cloud Function mpPagar cria o pagamento com o preço do plano e libera
+   a família na hora se aprovar. Pix aparece no Status Screen Brick e libera
+   pelo webhook. Sem MP_PUBLIC_KEY o app volta pros links do Checkout Pro. */
+var MP_PUBLIC_KEY="APP_USR-440f0239-83e8-4842-815e-f27d8d36e3d2";
+var PAY_URL="https://southamerica-east1-diario-bebe-b561d.cloudfunctions.net/mpPagar";
+var PLANOS={ vista:{ amount:129, nome:"À vista", sub:"Pix ou cartão em 1x", preco:PRICE_VISTA },
+  parcelado:{ amount:154.8, nome:"No cartão", sub:"12x sem juros, total R$ 154,80", preco:PRICE_PARC } };
+var CK={ plan:null, ctrl:null, mp:null, key:null, payId:null };
+function planOpts(){
+  return '<button class="opt hot" data-a="checkout" data-v="parcelado"><span>No cartão</span><b>'+PRICE_PARC+'</b><span>1 ano de Mamei, sem juros</span><span class="btn go">Assinar no cartão</span></button>'
+    +'<button class="opt" data-a="checkout" data-v="vista"><span>À vista, no Pix ou cartão</span><b>'+PRICE_VISTA+'</b><span>1 ano de Mamei, menos de R$ 11 por mês</span><span class="btn min go">Pagar à vista</span></button>';
+}
+function loadMP(){
+  if(window.MercadoPago) return Promise.resolve();
+  if(!loadMP.p) loadMP.p=new Promise(function(ok,fail){ var sc=document.createElement("script"); sc.src="https://sdk.mercadopago.com/js/v2";
+    sc.onload=ok; sc.onerror=function(){ loadMP.p=null; fail(new Error("sdk")); }; document.head.appendChild(sc); });
+  return loadMP.p;
+}
+function ckKey(){ return (crypto.randomUUID? crypto.randomUUID() : String(Date.now())+"-"+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)); }
+function ckUnmount(){ try{ if(CK.ctrl) CK.ctrl.unmount(); }catch(e){} CK.ctrl=null; }
+function ckShell(inner){
+  var el=byId("checkout"); el.hidden=false; document.body.classList.add("lock");
+  el.innerHTML='<div class="paybox"><div class="sh-h"><h2 style="font-size:22px;margin:0">Assinar o Mamei</h2><button class="xbtn" data-a="ckClose" aria-label="Fechar">✕</button></div>'+inner
+    +'<div class="cap" style="font-weight:600;text-align:center;line-height:1.5">Pagamento seguro pelo Mercado Pago. Os dados do cartão vão direto pra eles.<br>Dúvidas: contato@mamei.com.br</div></div>';
+}
+function ckSummary(plan){ var P=PLANOS[plan];
+  return '<div class="ck-sum"><span>1 ano de Mamei<small>'+esc(P.nome)+' · '+esc(P.sub)+'</small></span><span style="text-align:right">'+esc(P.preco)+'<br><button class="link" data-a="checkout" style="font-size:12.5px;font-weight:800">trocar</button></span></div>'; }
+function ckFail(msg){ var b=byId("ckBrick"); if(b) b.innerHTML='<div class="card" style="gap:8px"><div style="font-weight:800">'+esc(msg)+'</div><button class="btn min" data-a="checkout" data-v="'+esc(CK.plan||"")+'">Tentar de novo</button></div>'; }
+function openCheckout(plan){
+  ckUnmount(); CK.payId=null;
+  if(!PLANOS[plan]){ CK.plan=null; ckShell(planOpts()); return; }
+  CK.plan=plan; CK.key=ckKey();
+  saveAttribution();
+  track("begin_checkout",{ plan:plan, value:PLANOS[plan].amount, currency:"BRL", from: byId("paywall").hidden? "familia" : "paywall" });
+  ckShell(ckSummary(plan)+'<div id="ckBrick"><div class="cap" style="text-align:center;font-weight:700;padding:30px 0">Carregando…</div></div>');
+  loadMP().then(function(){
+    if(CK.plan!==plan) return;
+    CK.mp=CK.mp||new window.MercadoPago(MP_PUBLIC_KEY,{ locale:"pt-BR" });
+    var pm= plan==="vista"? { bankTransfer:"all", creditCard:"all", debitCard:"all", maxInstallments:1 } : { creditCard:"all", maxInstallments:12 };
+    byId("ckBrick").innerHTML="";
+    return CK.mp.bricks().create("payment","ckBrick",{
+      initialization:{ amount:PLANOS[plan].amount },
+      customization:{ paymentMethods:pm, visual:{ style:{ theme: document.documentElement.classList.contains("dark")? "dark" : "default" } } },
+      callbacks:{
+        onReady:function(){},
+        onSubmit:function(d){ return ckPay(plan, d && d.formData || d); },
+        onError:function(e){ console.warn("brick",e); }
+      }
+    }).then(function(c){ CK.ctrl=c; });
+  }).catch(function(e){ console.warn("checkout",e); ckFail("Não deu pra abrir o pagamento. Confere a internet."); });
+}
+function ckPay(plan,form){
+  track("add_payment_info",{ plan:plan, value:PLANOS[plan].amount, currency:"BRL", method:(form&&form.payment_method_id)||"" });
+  return (S.user? S.user.getIdToken() : Promise.reject(new Error("sem login"))).then(function(tok){
+    return fetch(PAY_URL,{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok },
+      body:JSON.stringify({ fid:FID, plano:plan, key:CK.key, form:form }) });
+  }).then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ return { ok:r.ok, st:r.status, j:j }; }); },
+    function(e){ toast("Sem conexão com o pagamento. Confere a internet e tenta de novo."); throw e; }) // mesma chave: não cobra 2x
+  .then(function(x){
+    if(x.st>=400 && x.st<500) CK.key=ckKey(); // resposta do servidor: próxima tentativa é um pagamento novo
+    if(!x.ok || !x.j.id){
+      toast(x.j && x.j.erro==="recusado"? "Pagamento recusado. Confere os dados ou tenta outro cartão." : "Não deu pra concluir. Tenta de novo?");
+      throw new Error(x.j && x.j.erro || "falhou");
+    }
+    CK.key=ckKey();
+    ckStatus(x.j);
+  });
+}
+function ckStatus(res){
+  ckUnmount(); CK.payId=res.id;
+  if(res.status==="approved"){ try{ localStorage.setItem("mamei.paidPending", String(Date.now())); }catch(e){} }
+  ckShell('<div id="ckBrick"></div><div id="ckAfter"></div>');
+  CK.mp.bricks().create("statusScreen","ckBrick",{
+    initialization:{ paymentId:String(res.id) },
+    customization:{ visual:{ hideStatusDetails:false, hideTransactionDate:true, style:{ theme: document.documentElement.classList.contains("dark")? "dark" : "default" } } },
+    callbacks:{ onReady:function(){}, onError:function(e){ console.warn("status",e); } }
+  }).then(function(c){ CK.ctrl=c; });
+  var after= res.status==="approved"? '<button class="btn min" data-a="ckClose">Começar a usar 💜</button>'
+    : res.status==="rejected"? '<button class="btn min" data-a="checkout" data-v="'+esc(CK.plan)+'">Tentar de novo</button>'
+    : '<div class="cap" style="font-weight:700;text-align:center;line-height:1.5">Assim que o pagamento cair, o Mamei libera sozinho. Pode deixar essa tela aberta.</div>';
+  byId("ckAfter").innerHTML=after;
+  if(res.status==="approved") render();
+}
+function ckPaid(){ toast("Pagamento aprovado! Obrigado por assinar o Mamei 💜"); var a=byId("ckAfter"); if(a) a.innerHTML='<button class="btn min" data-a="ckClose">Começar a usar 💜</button>'; CK.payId=null; }
+function closeCheckout(){ ckUnmount(); CK.plan=null; CK.payId=null; var el=byId("checkout"); el.hidden=true; el.innerHTML=""; if(byId("sheetWrap").hidden) document.body.classList.remove("lock"); render(); }
+A.checkout=function(v){ openCheckout(v); };
+A.ckClose=closeCheckout;
 function renderPaywall(){
   var el=byId("paywall"); if(!el) return;
   var st=billState();
@@ -2086,7 +2184,8 @@ function billCard(){
   var st=billState();
   if(st.s==="trial") return '<div class="card" style="gap:10px"><div class="between"><div class="card-t">Teste grátis</div><div class="cap" style="font-weight:800">'+(st.left===1?"último dia":"faltam "+st.left+" dias")+'</div></div>'
     +'<div class="cap" style="font-weight:600;line-height:1.5">Depois: '+PRICE_PARC+' ou '+PRICE_VISTA+' à vista, por 1 ano.</div>'
-    +(S.bill&&S.bill.checkout&&S.bill.checkout.vista? '<a class="btn min" href="'+esc(S.bill.checkout.parcelado||S.bill.checkout.vista)+'" style="text-decoration:none;text-align:center">Assinar agora</a>':'')+'</div>';
+    +(MP_PUBLIC_KEY? '<button class="btn min" data-a="checkout">Assinar agora</button>'
+      : S.bill&&S.bill.checkout&&S.bill.checkout.vista? '<a class="btn min" href="'+esc(S.bill.checkout.parcelado||S.bill.checkout.vista)+'" style="text-decoration:none;text-align:center">Assinar agora</a>':'')+'</div>';
   if(st.s==="pago") return '<div class="card" style="gap:4px"><div class="card-t">Mamei assinado 💜</div><div class="cap" style="font-weight:600">'+(st.pending? "Pagamento recebido, confirmando…" : "Válido até "+fmtDate(st.until))+'</div></div>';
   return '';
 }
