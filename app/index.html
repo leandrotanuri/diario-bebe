@@ -301,6 +301,10 @@
   .xbtn{width:36px; height:36px; border-radius:50%; border:0; background:var(--card2); color:var(--ink2); display:grid; place-items:center; flex:none}
   .sh-b{display:flex; flex-direction:column; gap:16px}
   .center{display:flex; flex-direction:column; align-items:center; gap:18px}
+  .lastside{display:flex; flex-direction:column; align-items:center; gap:2px; padding:14px 28px; border-radius:20px}
+  .lastside span{font-size:13px; font-weight:800; opacity:.8} .lastside b{font-size:30px; font-weight:900; line-height:1.1}
+  .btn.endside{display:flex; flex-direction:column; align-items:center; gap:2px; padding-top:16px; padding-bottom:16px}
+  .btn.endside b{font-size:19px; font-weight:900} .btn.endside small{font-size:11.5px; font-weight:800; opacity:.85}
   .hint{font-size:13.5px; font-weight:800; padding:8px 14px; border-radius:99px}
   .big-n{font-size:56px; font-weight:900; letter-spacing:-.02em; line-height:1; font-variant-numeric:tabular-nums}
   .sides{display:flex; gap:18px; justify-content:center}
@@ -862,7 +866,7 @@ function evView(e,now){
         var o=(e.first||"E")==="E"?["E","D"]:["D","E"];
         var parts=o.filter(function(s){ return sideMs(e,s,now)>0; }).map(function(s){ return s+" "+Math.round(sideMs(e,s,now)/M)+" min"; });
         v.sub = v.ongoing? (e.run? "mamando · lado "+e.run : "pausada") : hm(e.ts)+"–"+hm(e.endTs)+" · "+parts.join(" · ")+(endSide(e)? " · terminou no "+endSide(e):"");
-      } else { v.title="Mamada"; v.sub = v.ongoing? "desde "+hm(e.ts) : hm(e.ts)+"–"+hm(e.endTs)+(e.detail? " · "+e.detail:""); }
+      } else { v.title="Mamada"; v.sub = v.ongoing? "desde "+hm(e.ts) : hm(e.ts)+"–"+hm(e.endTs)+(endSide(e)? " · terminou no "+sideName(endSide(e)) : e.detail? " · "+e.detail:""); }
       v.dur=dur(feedMs(e,now)); break;
     case "mamadeira":
       v.title="Mamadeira"; v.sub=(e.ml!=null? e.ml+" ml · ":"")+(e.milk==="formula"||/f[óo]rmula/i.test(e.detail||"")? "fórmula":"leite materno"); v.dur=e.ml!=null? e.ml+" ml":""; break;
@@ -899,9 +903,14 @@ function tapSide(k){
   store.update(f.id,p);
 }
 function sidesDetail(E,Dm){ return E>0&&Dm>0? "Ambos" : E>0? "Peito esq." : Dm>0? "Peito dir." : ""; }
-function finishFeed(silent){
+function finishFeed(silent,side){
   var now=Date.now(), f=openFeed(); if(!f){ if(!silent) toast("Toque num lado para começar"); return; }
-  if(!hasSides(f)){ store.update(f.id,{endTs:now}); if(!silent) toast("Mamada salva · "+dur(now-f.ts)); return; }
+  if(!hasSides(f)){
+    // cronômetro único: ao finalizar, marca em qual peito terminou (pra saber o último na próxima)
+    var p={endTs:now}; if(side){ p.end=side; p.detail=side==="E"?"Peito esq.":"Peito dir."; }
+    store.update(f.id,p);
+    if(!silent){ toast("Mamada salva · "+dur(now-f.ts)+(side? " · terminou no "+sideName(side):""), function(){ store.update(f.id,{endTs:null}); }); closeSheet(); }
+    return; }
   var E=sideMs(f,"E",now), Dm=sideMs(f,"D",now);
   if(E+Dm<3000){ store.remove(f.id); if(!silent) toast("Mamada muito curta — descartada"); closeSheet(); return; }
   store.update(f.id,{E:E, D:Dm, run:null, seg:null, endTs:now, end:f.end||f.run||f.first, detail:sidesDetail(E,Dm)});
@@ -976,7 +985,7 @@ PAGES.hoje=function(){
   if(f){
     html+='<div class="live c-pea" data-a="feedMode" data-v="peito"><div class="live-h"><span class="dot"></span><span data-live="feedLabel"></span></div>'
       +'<div class="live-n" data-live="feedTotal"></div><div class="between"><div class="num" style="font-size:14px;font-weight:700">'+(hasSides(f)? 'E <span data-live="feedE"></span> · D <span data-live="feedD"></span>' : 'desde '+hm(f.ts))+'</div>'
-      +'<div class="row" style="gap:8px">'+(hasSides(f)?'<button class="lbtn" data-a="switchSide">Trocar lado</button>':'')+'<button class="lbtn solid pea" data-a="finishFeed">Finalizar</button></div></div></div>';
+      +'<div class="row" style="gap:8px">'+(hasSides(f)?'<button class="lbtn" data-a="switchSide">Trocar lado</button>':'')+(hasSides(f)?'<button class="lbtn solid pea" data-a="finishFeed">Finalizar</button>':'<button class="lbtn solid pea" data-a="feedMode" data-v="peito">Finalizar</button>')+'</div></div></div>';
   } else if(sl){
     html+='<div class="live c-lav" data-a="sheet" data-v="sono"><div class="live-h">😴 <span>'+((sl.night!=null?sl.night:isNight(sl.ts))?"Sono noturno":"Soneca")+'</span></div>'
       +'<div class="live-n" data-live="sleepTimer"></div><div class="between"><div style="font-size:14px;font-weight:700">desde '+hm(sl.ts)+'</div>'
@@ -984,7 +993,7 @@ PAGES.hoje=function(){
   } else {
     var lf=lastWhere(function(e){ return e.type==="feed" && e.endTs; });
     var desc="nenhuma ainda";
-    if(lf){ var k=K(lf); desc= k==="mamadeira"? "mamadeira"+(lf.ml!=null?" "+lf.ml+" ml":"") : hasSides(lf)? "peito · terminou no "+(endSide(lf)||"?") : (lf.detail? lf.detail.toLowerCase() : "mamada de "+dur(lf.endTs-lf.ts)); }
+    if(lf){ var k=K(lf); desc= k==="mamadeira"? "mamadeira"+(lf.ml!=null?" "+lf.ml+" ml":"") : hasSides(lf)||endSide(lf)? "peito · terminou no "+(endSide(lf)? sideName(endSide(lf)) : "?") : (lf.detail? lf.detail.toLowerCase() : "mamada de "+dur(lf.endTs-lf.ts)); }
     var ns=nextSide();
     html+='<div class="duo"><button class="stat c-pea press" data-a="feedMode" data-v="peito"><span class="k">Última mamada</span><span class="n" data-ago-short="'+(lf?lf.endTs:"")+'">'+(lf? ago(now-lf.endTs).replace("há ","") : "—")+'</span><span class="d">'+esc(desc)+(lf? '<br>terminou às '+hm(lf.endTs) : '')+'</span><span class="tag">Toque para iniciar</span></button>';
     var ls=lastWhere(function(e){ return e.type==="sleep" && e.endTs; });
@@ -1002,7 +1011,7 @@ PAGES.hoje=function(){
 
   var ns2=nextSide(), vd=vitDToday(), tt=tummyMinToday();
   html+='<div class="col" style="gap:10px"><div class="acts">'
-    +act("peito", "Peito", f? (hasSides(f)? (f.run? "mamando · lado "+f.run : "mamada pausada") : "mamando agora") : "iniciar no peito", 'data-a="feedMode" data-v="peito"')
+    +act("peito", "Peito", f? (hasSides(f)? (f.run? "mamando · lado "+f.run : "mamada pausada") : "mamando agora") : (lastPeitoEnd()? "último: "+sideName(lastPeitoEnd()) : "iniciar no peito"), 'data-a="feedMode" data-v="peito"')
     +act("mamadeira","Mamadeira","registrar ml",'data-a="feedMode" data-v="mamadeira"')
     +act("sono", sl?"Acordou":"Dormir", sl?"encerrar sono":"iniciar sono", sl?'data-a="wake"':'data-a="startSleep"')
     +act("fralda","Fralda","xixi ou cocô",'data-a="sheet" data-v="fralda"')
@@ -1316,13 +1325,19 @@ SHEETS.feed=function(){
   if(S.feedMode==="peito"){
     var f=openFeed();
     if(!f){
-      html+='<div class="center" style="gap:16px"><div class="hint c-pea">Um cronômetro só — registra o tempo total no peito, sem precisar escolher ou trocar de lado.</div>'
+      var le=lastPeitoEnd();
+      html+='<div class="center" style="gap:16px">'
+        +(le? '<div class="lastside c-pea"><span>Último peito</span><b>'+(le==="E"?"Esquerdo":"Direito")+'</b></div>' : '')
+        +'<div class="hint c-pea">Um cronômetro só. No final você marca em qual peito terminou.</div>'
         +'<button class="btn pea x2" data-a="startPeito">Começar a mamar</button></div>';
     } else {
-      html+='<div class="center" style="gap:16px">'+startBox("Começou às",f.ts)
+      var lp=lastPeitoEnd();
+      html+='<div class="center" style="gap:16px">'+(lp? '<div class="hint c-pea">Última mamada terminou no <b>'+sideName(lp)+'</b></div>' : '')+startBox("Começou às",f.ts)
         +'<div class="breath c-pea"><div style="font-size:13px;font-weight:800">Mamando no peito</div><div class="num" style="font-size:46px;font-weight:900;line-height:1" data-live="feedTotal"></div><div style="font-size:13px;font-weight:700">desde '+hm(f.ts)+'</div></div>'
         +'<div class="cap" style="font-size:13px;font-weight:600;text-align:center">Dá pra corrigir o horário de início acima se esqueceu de apertar na hora.</div>'
-        +'<div class="btns" style="width:100%"><button class="btn gray" data-a="discardFeed">Descartar</button><button class="btn pea x2" data-a="finishFeed">Finalizar e salvar</button></div></div>';
+        +'<div style="width:100%;display:flex;flex-direction:column;gap:10px"><div style="font-size:15px;font-weight:800;text-align:center">Terminou em qual peito?</div>'
+        +'<div class="btns">'+["E","D"].map(function(k){ return '<button class="btn pea endside" data-a="finishSide" data-v="'+k+'"><b>'+(k==="E"?"Esquerdo":"Direito")+'</b>'+(lp===k?'<small>foi o último</small>':'')+'</button>'; }).join("")+'</div>'
+        +'<button class="btn gray" data-a="discardFeed">Descartar</button></div></div>';
     }
   } else if(S.feedMode==="mamadeira"){
     var b=S.bottle;
@@ -1483,7 +1498,7 @@ SHEETS.evento=function(){
   html+=timeBox("ev_ts", sess?"Início":"Horário", e.ts);
   if(sess) html+=timeBox("ev_end","Fim (vazio = em andamento)", e.endTs);
   if(k==="peito" && e.endTs && hasSides(e)) html+='<div class="duo"><div class="field"><label for="ev_E">Esquerdo (min)</label><input class="inp" id="ev_E" inputmode="numeric" value="'+Math.round(sideMs(e,"E",Date.now())/M)+'"></div><div class="field"><label for="ev_D">Direito (min)</label><input class="inp" id="ev_D" inputmode="numeric" value="'+Math.round(sideMs(e,"D",Date.now())/M)+'"></div></div>';
-  if(k==="peito" && !hasSides(e)) html+='<div class="field"><label>Detalhe</label>'+chips(["Peito esq.","Peito dir.","Ambos"].map(function(x){ return [x,x,"pea"]; }), S.arg.detail, "evDetail")+'</div>';
+  if(k==="peito" && !hasSides(e)) html+='<div class="field"><label>Terminou em qual peito</label>'+chips(["Peito esq.","Peito dir.","Ambos"].map(function(x){ return [x,x,"pea"]; }), S.arg.detail, "evDetail")+'</div>';
   if(k==="mamadeira") html+='<div class="field"><label for="ev_ml">Quantidade (ml)</label><input class="inp" id="ev_ml" inputmode="numeric" value="'+(e.ml!=null?e.ml:"")+'"></div><div class="field"><label>Leite</label>'+chips([["materno","Leite materno","pea"],["formula","Fórmula","pea"]], S.arg.milk, "evMilk", "fill")+'</div>';
   if(k==="bomba") html+='<div class="field"><label for="ev_pE">Quantidade (ml)</label><input class="inp" id="ev_pE" inputmode="numeric" value="'+((e.E||0)+(e.D||0))+'"></div>';
   if(e.type==="sleep") html+='<div class="field"><label>Tipo</label>'+chips([["0","Soneca"],["1","Noturno"]], S.arg.night, "evNight")+'</div>';
@@ -1569,6 +1584,7 @@ var A={
   tapSide:function(v){ tapSide(v); },
   switchSide:function(v,el,ev){ ev.stopPropagation(); var f=openFeed(); tapSide(f&&f.run==="E"?"D":"E"); },
   finishFeed:function(v,el,ev){ ev.stopPropagation(); finishFeed(); },
+  finishSide:function(v){ finishFeed(false,v); },
   discardFeed:discardFeed,
   startSleep:startSleep,
   wake:function(v,el,ev){ ev.stopPropagation(); wake(); },
@@ -1708,7 +1724,7 @@ function saveEv(){
     if(p.endTs===null && e.endTs){ /* reabrir */ }
     else if(p.endTs && !e.endTs){ var E=sideMs(e,"E",p.endTs), Dm=sideMs(e,"D",p.endTs); p.E=E; p.D=Dm; p.run=null; p.seg=null; p.detail=sidesDetail(E,Dm); }
   }
-  if(k==="peito" && !hasSides(e)) p.detail=S.arg.detail||"";
+  if(k==="peito" && !hasSides(e)){ p.detail=S.arg.detail||""; p.end= /esq/i.test(p.detail)? "E" : /dir/i.test(p.detail)? "D" : null; }
   if(k==="mamadeira"){ var ml=parseInt((byId("ev_ml").value||"").replace(/\D/g,""),10); p.ml=isNaN(ml)?null:ml; p.milk=S.arg.milk; p.detail=S.arg.milk==="formula"?"Fórmula":"Mamadeira"; p.endTs=ts; }
   if(k==="bomba"){ var pe=parseInt(byId("ev_pE").value,10)||0, diff=pe-((e.E||0)+(e.D||0)); p.E=pe; p.D=0; p.note="Extraiu "+pe+" ml"; if(diff) saveCfg({stock:Math.max(0,(S.cfg.stock||0)+diff)}); }
   if(e.type==="sleep") p.night=S.arg.night==="1";
