@@ -269,5 +269,22 @@ exports.mpCancelar = http().onRequest(async (req, res) => {
   }
 });
 
+// Lembretes push (app fechado): a cada 15 min pelo Cloud Scheduler. O cron do
+// GitHub Actions só rodava 2-3x por dia, então o aviso chegava com horas de atraso.
+// Precisa do segredo VAPID_PRIVATE (vai no .env pelo deploy-functions.yml).
+const webpush = require("web-push");
+const { runReminders, VAPID_PUBLIC, VAPID_SUBJECT } = require("./reminders");
+exports.lembretes = functions
+  .region("southamerica-east1")
+  .runWith({ memory: "256MB", timeoutSeconds: 120, maxInstances: 1 })
+  .pubsub.schedule("every 15 minutes")
+  .timeZone("America/Sao_Paulo")
+  .onRun(async () => {
+    if (!process.env.VAPID_PRIVATE) { console.error("Faltou VAPID_PRIVATE no deploy."); return null; }
+    webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC, process.env.VAPID_PRIVATE);
+    await runReminders(db, webpush);
+    return null;
+  });
+
 exports._buildPayment = buildPayment; // usado só nos testes
 exports._applyPayment = applyPayment; // usado só nos testes

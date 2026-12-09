@@ -140,14 +140,14 @@ async function main() {
   console.log(`pagamentos confirmados agora: ${paid}`);
 
   // 3. assinaturas mensais
-  const mp = subs.makeMp(TOKEN);
+  const mpSub = subs.makeMp(TOKEN); // não chamar de "mp": sombreia a função mp() lá em cima e quebra o passo 2
   let synced = 0;
   for (const [fid, d] of byFid) {
     const b = d.data() || {};
     if (!b.subId || DRY) continue;
     // canceladas e já vencidas não mudam mais
     if (b.subStatus === "cancelled" && !(b.paidUntil > Date.now())) continue;
-    try { console.log("assinatura", fid, await subs.syncSub(db, mp, b.subId)); synced++; }
+    try { console.log("assinatura", fid, await subs.syncSub(db, mpSub, b.subId)); synced++; }
     catch (e) { console.warn("assinatura", fid, e.message); }
   }
   console.log(`assinaturas conferidas: ${synced}`);
