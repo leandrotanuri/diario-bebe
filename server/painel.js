@@ -58,22 +58,11 @@ async function api(tk, metodo, corpo) {
 }
 
 /* ---------- consultas ---------- */
+// Tudo vem dia a dia, pra página somar o período que a pessoa escolher.
 const FUNIL = ["page_view", "quiz_start", "generate_lead", "start_trial", "begin_checkout", "purchase"];
-const R7 = { startDate: "6daysAgo", endDate: "today", name: "d7" };
-const R30 = { startDate: "29daysAgo", endDate: "today", name: "d30" };
+const INICIO = "2026-12-04"; // GA4 no ar desde aqui
 const num = (v) => Number(v || 0);
-
-function porFaixa(rep, dimIdx) {
-  // linhas com a dimensão dateRange no fim (quando há mais de um período)
-  const out = { d7: {}, d30: {} };
-  for (const row of rep.rows || []) {
-    const dims = row.dimensionValues.map((d) => d.value);
-    const faixa = dims[dims.length - 1];
-    if (!out[faixa]) continue;
-    out[faixa][dims[dimIdx]] = row.metricValues.map((m) => num(m.value));
-  }
-  return out;
-}
+const dataISO = (k) => `${k.slice(0, 4)}-${k.slice(4, 6)}-${k.slice(6, 8)}`;
 
 const CANAL = {
   "Direct": "Direto (digitou o site / link salvo)", "Organic Social": "Redes sociais", "Paid Social": "Anúncios em redes sociais",
@@ -91,78 +80,49 @@ function area(path) {
 
 async function main() {
   const tk = await token();
+  // no máximo 120 dias pra trás
+  const min = new Date(Date.now() - 119 * 86400000).toISOString().slice(0, 10);
+  const PER = [{ startDate: INICIO > min ? INICIO : min, endDate: "today" }];
   const res = await api(tk, "batchRunReports", {
     requests: [
-      { // 0: totais
-        dateRanges: [
-          { startDate: "today", endDate: "today", name: "hoje" },
-          { startDate: "yesterday", endDate: "yesterday", name: "ontem" },
-          R7, R30,
-        ],
-        metrics: [{ name: "activeUsers" }, { name: "sessions" }, { name: "newUsers" }],
-      },
-      { // 1: por dia
-        dateRanges: [{ startDate: "29daysAgo", endDate: "today" }],
-        dimensions: [{ name: "date" }],
-        metrics: [{ name: "activeUsers" }, { name: "sessions" }],
-        orderBys: [{ dimension: { dimensionName: "date" } }],
-      },
-      { // 2: origem
-        dateRanges: [R7, R30],
-        dimensions: [{ name: "sessionDefaultChannelGroup" }],
-        metrics: [{ name: "sessions" }],
-      },
-      { // 3: funil
-        dateRanges: [R7, R30],
-        dimensions: [{ name: "eventName" }],
-        metrics: [{ name: "activeUsers" }, { name: "eventCount" }],
-        dimensionFilter: { filter: { fieldName: "eventName", inListFilter: { values: FUNIL } } },
-      },
-      { // 4: site x quiz x app
-        dateRanges: [R7, R30],
-        dimensions: [{ name: "pagePath" }],
-        metrics: [{ name: "activeUsers" }],
-        limit: 200,
-      },
+      { dateRanges: PER, dimensions: [{ name: "date" }], // 0: por dia
+        metrics: [{ name: "activeUsers" }, { name: "sessions" }, { name: "newUsers" }], limit: 1000 },
+      { dateRanges: PER, dimensions: [{ name: "date" }, { name: "sessionDefaultChannelGroup" }], // 1: origem
+        metrics: [{ name: "sessions" }], limit: 10000 },
+      { dateRanges: PER, dimensions: [{ name: "date" }, { name: "eventName" }], // 2: funil
+        metrics: [{ name: "activeUsers" }, { name: "eventCount" }], limit: 10000,
+        dimensionFilter: { filter: { fieldName: "eventName", inListFilter: { values: FUNIL } } } },
+      { dateRanges: PER, dimensions: [{ name: "date" }, { name: "pagePath" }], // 3: site x quiz x app
+        metrics: [{ name: "activeUsers" }], limit: 10000 },
+      { dateRanges: [{ startDate: "today", endDate: "today" }], dimensions: [{ name: "hour" }], // 4: hoje por hora
+        metrics: [{ name: "activeUsers" }, { name: "sessions" }] },
     ],
   });
-  const [tot, dia, orig, fun, pag] = res.reports;
+  const [rDia, rOrig, rFun, rPag, rHora] = res.reports;
 
-  const totais = {};
-  for (const row of tot.rows || []) {
+  const dias = {};
+  const dia = (k) => (dias[dataISO(k)] ||= { pessoas: 0, visitas: 0, novas: 0, origem: {}, funil: {}, areas: { site: 0, quiz: 0, app: 0 } });
+  for (const row of rDia.rows || []) {
     const [u, s, n] = row.metricValues.map((m) => num(m.value));
-    totais[row.dimensionValues[0].value] = { pessoas: u, visitas: s, novas: n };
+    Object.assign(dia(row.dimensionValues[0].value), { pessoas: u, visitas: s, novas: n });
   }
-
-  // completa os 30 dias (dia sem visita = 0)
-  const mapa = {};
-  for (const row of dia.rows || []) mapa[row.dimensionValues[0].value] = row.metricValues.map((m) => num(m.value));
-  const porDia = [];
-  const hoje = new Date();
-  for (let i = 29; i >= 0; i--) {
-    const d = new Date(hoje.getTime() - i * 86400000);
-    const k = d.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }).replace(/-/g, "");
-    const v = mapa[k] || [0, 0];
-    porDia.push({ data: `${k.slice(0, 4)}-${k.slice(4, 6)}-${k.slice(6)}`, pessoas: v[0], visitas: v[1] });
+  for (const row of rOrig.rows || []) {
+    const [k, c] = row.dimensionValues.map((d) => d.value);
+    const nome = CANAL[c] || c, o = dia(k).origem;
+    o[nome] = (o[nome] || 0) + num(row.metricValues[0].value);
   }
-
-  const origem = {};
-  for (const [faixa, linhas] of Object.entries(porFaixa(orig, 0))) {
-    origem[faixa] = Object.entries(linhas)
-      .map(([k, v]) => ({ nome: CANAL[k] || k, visitas: v[0] }))
-      .sort((a, b) => b.visitas - a.visitas);
+  for (const row of rFun.rows || []) {
+    const [k, ev] = row.dimensionValues.map((d) => d.value);
+    dia(k).funil[ev] = [num(row.metricValues[0].value), num(row.metricValues[1].value)];
   }
-
-  const funil = {};
-  for (const [faixa, linhas] of Object.entries(porFaixa(fun, 0))) {
-    funil[faixa] = FUNIL.map((ev) => ({ evento: ev, pessoas: (linhas[ev] || [0])[0], vezes: (linhas[ev] || [0, 0])[1] }));
+  for (const row of rPag.rows || []) {
+    const [k, path] = row.dimensionValues.map((d) => d.value);
+    dia(k).areas[area(path)] += num(row.metricValues[0].value);
   }
-
-  const areas = {};
-  for (const [faixa, linhas] of Object.entries(porFaixa(pag, 0))) {
-    const a = { site: 0, quiz: 0, app: 0 };
-    for (const [path, v] of Object.entries(linhas)) a[area(path)] += v[0];
-    areas[faixa] = a;
+  const porHora = Array.from({ length: 24 }, (_, h) => ({ hora: h, pessoas: 0, visitas: 0 }));
+  for (const row of rHora.rows || []) {
+    const h = num(row.dimensionValues[0].value);
+    if (porHora[h]) [porHora[h].pessoas, porHora[h].visitas] = row.metricValues.map((m) => num(m.value));
   }
 
   let agora = 0;
@@ -174,7 +134,8 @@ async function main() {
     agora = num(rt.rows && rt.rows[0] && rt.rows[0].metricValues[0].value);
   } catch (_) { /* tempo real é bônus */ }
 
-  const dados = { geradoEm: new Date().toISOString(), agora, totais, porDia, origem, funil, areas };
+  const hoje = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+  const dados = { v: 2, geradoEm: new Date().toISOString(), hoje, inicio: PER[0].startDate, agora, funilOrdem: FUNIL, dias, porHora };
 
   // criptografa (o repositório é público): PBKDF2 + AES-GCM, igual ao que a página faz no navegador
   const salt = crypto.randomBytes(16), iv = crypto.randomBytes(12);
