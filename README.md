@@ -84,6 +84,7 @@ O servidor dos lembretes e o robô de assinaturas usam a conta de serviço do Fi
 
 - 7 dias grátis contados a partir da primeira vez que a família abre o app (`families/{fid}/billing/status.trialStart`).
 - Depois aparece a tela "Seus 7 dias grátis acabaram" com 2 links: 12x de R$ 12,90 no cartão ou R$ 129 à vista (Pix/cartão).
+- Lembretes push: a Cloud Function `lembretes` (functions/index.js) roda a cada 15 min pelo Cloud Scheduler; a lógica fica em `functions/reminders.js` e o `server/send-reminders.js` (GitHub Actions) é só reserva, porque o cron do GitHub atrasa horas.
 - `server/billing.js` roda junto com os lembretes (GitHub Actions, a cada ~15 min): cria os links e confirma os pagamentos aprovados (1 ano de acesso).
 - Segredo necessário no GitHub: `MP_ACCESS_TOKEN` (Access Token de produção do Mercado Pago).
 - Liberação na hora: `functions/index.js` (Cloud Function `mpWebhook`, plano Blaze) recebe o aviso do Mercado Pago e libera a família no mesmo segundo, mesmo se a pessoa fechar a tela do Pix. Publicada pelo workflow "Publicar aviso do Mercado Pago" (precisa dos papéis **Editor** e **Administrador do Cloud Functions** na conta de serviço `firebase-adminsdk` do Google Cloud).

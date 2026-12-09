@@ -1,6 +1,8 @@
 name: Lembretes push e assinaturas
 
-# Roda a cada ~15 min (o GitHub pode atrasar um pouco em horários de pico).
+# Agendado a cada 15 min, mas na prática o GitHub roda só 2-3x por dia.
+# O envio principal dos lembretes agora é a Cloud Function "lembretes"
+# (functions/index.js, Cloud Scheduler). Aqui os lembretes ficam como reserva.
 # Também dá pra rodar na mão em Actions → "Lembretes push" → Run workflow.
 on:
   schedule:

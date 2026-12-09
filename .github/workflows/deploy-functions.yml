@@ -1,4 +1,4 @@
-name: Publicar aviso do Mercado Pago
+name: Publicar Cloud Functions (Mercado Pago e lembretes)
 
 # Publica a Cloud Function functions/ quando ela muda na main (ou na mão em Actions).
 on:
@@ -32,11 +32,13 @@ jobs:
           META_PIXEL_ID: ${{ secrets.META_PIXEL_ID }}
           META_CAPI_TOKEN: ${{ secrets.META_CAPI_TOKEN }}
           META_TEST_EVENT_CODE: ${{ secrets.META_TEST_EVENT_CODE }}
+          VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
         run: |
           echo "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           {
             printf 'MP_ACCESS_TOKEN=%s\n' "$MP_ACCESS_TOKEN"
+            printf 'VAPID_PRIVATE=%s\n' "$VAPID_PRIVATE"  # lembretes push
             # medição da compra (opcional; vazio = desligado)
             for k in GA4_MEASUREMENT_ID GA4_API_SECRET META_PIXEL_ID META_CAPI_TOKEN META_TEST_EVENT_CODE; do
               if [ -n "${!k}" ]; then printf '%s=%s\n' "$k" "${!k}"; fi
