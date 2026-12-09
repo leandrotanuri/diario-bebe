@@ -1,0 +1,43 @@
+name: Painel de acessos
+
+# Atualiza mamei.com.br/painel/ com os números do GA4 a cada hora.
+# Também dá pra rodar na mão em Actions → "Painel de acessos" → Run workflow.
+# Os dados vão criptografados (senha = segredo PAINEL_SENHA) pro branch painel-dados.
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: painel
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Buscar números no GA4
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          PAINEL_SENHA: ${{ secrets.PAINEL_SENHA }}
+          GA4_PROPERTY_ID: ${{ secrets.GA4_PROPERTY_ID }}
+        run: node server/painel.js "$RUNNER_TEMP/painel.json"
+      - name: Publicar no branch painel-dados
+        run: |
+          cd "$RUNNER_TEMP"
+          rm -rf pub && mkdir pub && cd pub
+          git init -q -b painel-dados
+          cp ../painel.json .
+          git config user.name "painel-bot"
+          git config user.email "painel-bot@users.noreply.github.com"
+          git add painel.json
+          git commit -q -m "Painel: dados atualizados"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" painel-dados
