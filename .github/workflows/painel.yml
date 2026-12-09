@@ -1,6 +1,7 @@
 name: Painel de acessos
 
-# Atualiza mamei.com.br/painel/ com os números do GA4 a cada hora.
+# Atualiza mamei.com.br/painel/ com os números do GA4 a cada hora,
+# e a planilha privada de contatos do quiz (server/leads-planilha.js).
 # Também dá pra rodar na mão em Actions → "Painel de acessos" → Run workflow.
 # Os dados vão criptografados (senha = segredo PAINEL_SENHA) pro branch painel-dados.
 on:
@@ -41,3 +42,8 @@ jobs:
           git add painel.json
           git commit -q -m "Painel: dados atualizados"
           git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" painel-dados
+      - name: Atualizar planilha de contatos do quiz
+        if: always()
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node server/leads-planilha.js
