@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Mamei · Painel de acessos</title>
+<link rel="icon" href="/icons/mamei-favicon-32.png">
+<style>
+  :root{
+    --bg:#FAF7F4; --card:#fff; --ink:#2B2633; --muted:#6F6680; --line:#EDE7F2;
+    --brand:#5E4690; --bar:#7C63B8; --bar-soft:#DFD4F8; --accent:#E07A55; --good:#2E7D5B;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#16131C; --card:#211D29; --ink:#EEEAF3; --muted:#A79FB8; --line:#2E2838;
+      --brand:#B59CF0; --bar:#A88DEB; --bar-soft:#3A3150; --accent:#F0A07F; --good:#6FCF9F; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  main{max-width:980px;margin:0 auto;padding:20px 16px 48px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+  h1{font-size:22px;margin:0;color:var(--brand)}
+  .sub{color:var(--muted);font-size:13px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin-bottom:14px}
+  .card h2{font-size:15px;margin:0 0 4px}
+  .card .hint{color:var(--muted);font-size:13px;margin:0 0 12px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+  @media (max-width:700px){.kpis{grid-template-columns:repeat(2,1fr)}}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+  .kpi .lbl{color:var(--muted);font-size:13px}
+  .kpi .val{font-size:34px;font-weight:700;letter-spacing:-.5px;margin:2px 0}
+  .kpi .det{color:var(--muted);font-size:12px}
+  .kpi.live .val{color:var(--good)}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--good);margin-right:6px;animation:p 1.6s infinite}
+  @keyframes p{50%{opacity:.3}}
+  .tabs{display:inline-flex;background:var(--line);border-radius:999px;padding:3px}
+  .tabs button{border:0;background:none;color:var(--ink);font:inherit;font-size:14px;padding:6px 14px;border-radius:999px;cursor:pointer}
+  .tabs button.on{background:var(--card);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+  .filtro{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px}
+  .filtro label{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px}
+  .filtro input[type=date]{font:inherit;font-size:14px;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);color-scheme:light dark}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:700px){.row{grid-template-columns:1fr}}
+  /* barras horizontais */
+  .hb{display:grid;grid-template-columns:minmax(110px,42%) 1fr auto;align-items:center;gap:8px;margin:8px 0;font-size:14px}
+  .hb .track{height:14px;background:var(--line);border-radius:4px;overflow:hidden}
+  .hb .fill{height:100%;background:var(--bar);border-radius:0 4px 4px 0}
+  .hb .n{font-weight:600;min-width:44px;text-align:right}
+  /* funil */
+  .fs{margin:10px 0}
+  .fs .top{display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px}
+  .fs .top b{font-weight:600}
+  .fs .pct{color:var(--muted);font-size:12px;margin-left:6px}
+  .fs .track{height:26px;background:var(--line);border-radius:6px;overflow:hidden}
+  .fs .fill{height:100%;background:var(--bar);border-radius:0 6px 6px 0;min-width:2px}
+  .fs.key .fill{background:var(--accent)}
+  /* colunas por dia */
+  .chart{position:relative}
+  .chart svg{display:block;width:100%;height:220px;overflow:visible}
+  .tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-110%);display:none}
+  .gate{max-width:360px;margin:12vh auto;text-align:center}
+  .gate input{width:100%;font:inherit;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin:14px 0 10px}
+  .gate button{width:100%;font:inherit;font-weight:600;padding:12px;border-radius:12px;border:0;background:var(--brand);color:#fff;cursor:pointer}
+  .err{color:var(--accent);font-size:14px;min-height:20px}
+  .areas{display:flex;gap:10px;flex-wrap:wrap}
+  .area{flex:1;min-width:120px;border-radius:14px;background:var(--bar-soft);padding:10px 12px}
+  .area .val{font-size:24px;font-weight:700}
+  .area .lbl{font-size:13px;color:var(--muted)}
+  a{color:var(--brand)}
+</style>
+</head>
+<body>
+<main id="app">
+  <div class="gate" id="gate">
+    <h1>Painel do Mamei</h1>
+    <p class="sub">Digite a senha do painel (a mesma do segredo PAINEL_SENHA).</p>
+    <form id="f"><input id="senha" type="password" placeholder="Senha" autocomplete="current-password" autofocus>
+    <button>Abrir</button></form>
+    <p class="err" id="err"></p>
+  </div>
+</main>
+<script>
+const URL_DADOS = "https://raw.githubusercontent.com/leandrotanuri/diario-bebe/painel-dados/painel.json";
+const PADRAO_DE = "2026-12-09"; // Lele quis começar a ver a partir daqui
+const fmt = (n) => Number(n || 0).toLocaleString("pt-BR");
+const $ = (s) => document.querySelector(s);
+let D = null;
+let filtro = JSON.parse(localStorage.getItem("mamei.painel.filtro") || "null") || { de: PADRAO_DE, ate: null, rapido: "desde" };
+
+const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function abrir(senha) {
+  const r = await fetch(URL_DADOS + "?t=" + Date.now(), { cache: "no-store" });
+  if (!r.ok) throw new Error("ainda sem dados");
+  const j = await r.json();
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(senha), "PBKDF2", false, ["deriveKey"]);
+  const chave = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64(j.salt), iterations: 200000, hash: "SHA-256" },
+    base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  let txt;
+  try { txt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(j.iv) }, chave, b64(j.dados)); }
+  catch (_) { throw new Error("senha"); }
+  return JSON.parse(new TextDecoder().decode(txt));
+}
+
+async function entrar(senha, silencioso) {
+  try {
+    const d = await abrir(senha);
+    if (d.v !== 2) throw new Error("ainda sem dados");
+    D = d;
+    localStorage.setItem("mamei.painel", senha);
+    desenhar();
+  } catch (e) {
+    if (silencioso) { if (e.message === "senha") localStorage.removeItem("mamei.painel"); return; }
+    $("#err").textContent = e.message === "senha" ? "Senha errada 😕" :
+      "Ainda não tem dados novos. Rode o workflow \"Painel de acessos\" no GitHub (Actions) e tente de novo.";
+  }
+}
+
+$("#f").addEventListener("submit", (e) => { e.preventDefault(); entrar($("#senha").value); });
+const salva = localStorage.getItem("mamei.painel");
+if (salva) entrar(salva, true);
+setInterval(() => { const s = localStorage.getItem("mamei.painel"); if (s && D) entrar(s, true); }, 600000);
+
+/* ---------- datas ---------- */
+const addDias = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const br = (iso) => { const [a, m, d] = iso.split("-"); return `${d}/${m}`; };
+function intervalo() {
+  const hoje = D.hoje;
+  let de = filtro.de, ate = filtro.ate || hoje;
+  if (filtro.rapido === "hoje") de = ate = hoje;
+  if (filtro.rapido === "7") { ate = hoje; de = addDias(hoje, -6); }
+  if (filtro.rapido === "30") { ate = hoje; de = addDias(hoje, -29); }
+  if (filtro.rapido === "desde") { ate = hoje; de = PADRAO_DE; }
+  if (de < D.inicio) de = D.inicio;
+  if (ate > hoje) ate = hoje;
+  if (de > ate) de = ate;
+  return { de, ate };
+}
+function somar(de, ate) {
+  const t = { pessoas: 0, visitas: 0, novas: 0, origem: {}, funil: {}, areas: { site: 0, quiz: 0, app: 0 }, lista: [] };
+  for (let d = de; d <= ate; d = addDias(d, 1)) {
+    const x = D.dias[d] || { pessoas: 0, visitas: 0, novas: 0, origem: {}, funil: {}, areas: {} };
+    t.lista.push({ data: d, pessoas: x.pessoas, visitas: x.visitas });
+    t.visitas += x.visitas; t.novas += x.novas; t.pessoas += x.pessoas;
+    for (const [k, v] of Object.entries(x.origem || {})) t.origem[k] = (t.origem[k] || 0) + v;
+    for (const [k, v] of Object.entries(x.funil || {})) t.funil[k] = (t.funil[k] || 0) + v[0];
+    for (const [k, v] of Object.entries(x.areas || {})) t.areas[k] += v;
+  }
+  return t;
+}
+
+const NOMES = {
+  page_view: ["Visitaram", "abriram o site ou o app"],
+  quiz_start: ["Começaram o quiz", ""],
+  generate_lead: ["Deixaram contato", "lead do quiz"],
+  start_trial: ["Começaram o teste grátis", "criaram o diário"],
+  begin_checkout: ["Clicaram em assinar", ""],
+  purchase: ["Assinaram", "pagamento confirmado"],
+};
+const CHAVE = new Set(["generate_lead", "start_trial", "purchase"]);
+
+function quandoFoi(iso) {
+  const min = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (min < 2) return "agora há pouco";
+  if (min < 60) return `há ${min} min`;
+  const h = Math.round(min / 60);
+  return h < 24 ? `há ${h}h` : new Date(iso).toLocaleString("pt-BR");
+}
+
+function desenhar() {
+  const { de, ate } = intervalo();
+  const so1dia = de === ate;
+  const P = somar(de, ate);
+  const hj = D.dias[D.hoje] || { pessoas: 0 }, ont = D.dias[addDias(D.hoje, -1)] || { pessoas: 0 };
+  const dif = hj.pessoas - ont.pessoas;
+  const per = so1dia ? (de === D.hoje ? "hoje" : "em " + br(de)) : `de ${br(de)} a ${br(ate)}`;
+  const rb = (k, txt) => `<button data-r="${k}" class="${filtro.rapido === k ? "on" : ""}">${txt}</button>`;
+  $("#app").innerHTML = `
+  <header>
+    <div><h1>Acessos do Mamei</h1><div class="sub">Site + quiz + app · atualizado ${quandoFoi(D.geradoEm)} (atualiza sozinho de hora em hora)</div></div>
+  </header>
+  <div class="filtro">
+    <div class="tabs">${rb("desde", "Desde " + br(PADRAO_DE))}${rb("hoje", "Hoje")}${rb("7", "7 dias")}${rb("30", "30 dias")}</div>
+    <label>De <input type="date" id="de" value="${de}" min="${D.inicio}" max="${D.hoje}"></label>
+    <label>Até <input type="date" id="ate" value="${ate}" min="${D.inicio}" max="${D.hoje}"></label>
+  </div>
+
+  <section class="kpis">
+    <div class="kpi live"><div class="lbl"><span class="dot"></span>Agora</div><div class="val">${fmt(D.agora)}</div><div class="det">pessoas nos últimos 30 min</div></div>
+    <div class="kpi"><div class="lbl">Hoje</div><div class="val">${fmt(hj.pessoas)}</div><div class="det">${dif === 0 ? "igual a ontem" : (dif > 0 ? "▲ " : "▼ ") + fmt(Math.abs(dif)) + " vs ontem (" + fmt(ont.pessoas) + ")"}</div></div>
+    <div class="kpi"><div class="lbl">Visitas ${per}</div><div class="val">${fmt(P.visitas)}</div><div class="det">${so1dia ? fmt(P.pessoas) + " pessoas" : "vezes que abriram o site/app"}</div></div>
+    <div class="kpi"><div class="lbl">Pessoas novas ${per}</div><div class="val">${fmt(P.novas)}</div><div class="det">primeira vez no Mamei</div></div>
+  </section>
+
+  <section class="card">
+    <h2>${so1dia ? "Pessoas por hora" : "Pessoas por dia"}</h2><p class="hint">${so1dia && de !== D.hoje ? "Por hora só tem pra hoje; escolha mais de um dia pra ver o gráfico por dia." : "Toque ou passe o mouse nas barras."} <span id="maxdia"></span></p>
+    <div class="chart" id="dias"><div class="tip" id="tip"></div></div>
+  </section>
+
+  <section class="card">
+    <h2>Onde as pessoas usaram</h2><p class="hint">Pessoas em cada parte, ${per}.</p>
+    <div class="areas">${["site", "quiz", "app"].map((k) => `<div class="area"><div class="val">${fmt(P.areas[k])}</div><div class="lbl">${{ site: "Site", quiz: "Quiz", app: "App" }[k]}</div></div>`).join("")}</div>
+  </section>
+
+  <div class="row">
+    <section class="card"><h2>Funil</h2><p class="hint">Quantas pessoas chegaram em cada passo, ${per}.</p><div id="funil"></div></section>
+    <section class="card"><h2>De onde vieram</h2><p class="hint">Visitas por origem, ${per}.</p><div id="origem"></div></section>
+  </div>
+  <p class="sub">Dados do Google Analytics (desde ${br(D.inicio)}). Quem recusou cookies aparece com menos detalhe, então os números podem ficar um pouco abaixo do real.${so1dia ? "" : " Em períodos de mais de um dia, quem voltou em dias diferentes conta uma vez por dia nas contagens de pessoas."}</p>`;
+
+  document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => { filtro = { rapido: b.dataset.r }; salvar(); });
+  const mudou = () => { filtro = { rapido: "", de: $("#de").value || D.inicio, ate: $("#ate").value || D.hoje }; salvar(); };
+  $("#de").onchange = mudou; $("#ate").onchange = mudou;
+
+  if (so1dia && de === D.hoje) colunas(D.porHora.map((h) => ({ rot: String(h.hora).padStart(2, "0") + "h", pessoas: h.pessoas, visitas: h.visitas })), 6, (d) => `das ${d.rot}`);
+  else colunas(P.lista.map((d) => ({ rot: d.data === D.hoje ? "hoje" : br(d.data), data: d.data, pessoas: d.pessoas, visitas: d.visitas })),
+    P.lista.length <= 10 ? 1 : 7, (d) => { const [a, m, dd] = d.data.split("-"); return new Date(+a, +m - 1, +dd).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" }); });
+  funil(P);
+  origem(P);
+}
+function salvar() { localStorage.setItem("mamei.painel.filtro", JSON.stringify(filtro)); desenhar(); }
+
+function funil(P) {
+  const etapas = (D.funilOrdem || Object.keys(NOMES)).map((ev) => ({ evento: ev, pessoas: P.funil[ev] || 0 }));
+  const topo = Math.max(1, ...etapas.map((e) => e.pessoas));
+  $("#funil").innerHTML = etapas.map((e, i) => {
+    const [nome, det] = NOMES[e.evento] || [e.evento, ""];
+    const ant = i ? etapas[i - 1].pessoas : 0;
+    const pct = i && ant ? ` <span class="pct">${Math.round(e.pessoas / ant * 100)}% do passo anterior</span>` : "";
+    return `<div class="fs ${CHAVE.has(e.evento) ? "key" : ""}" title="${det}">
+      <div class="top"><span>${nome}${pct}</span><b>${fmt(e.pessoas)}</b></div>
+      <div class="track"><div class="fill" style="width:${e.pessoas / topo * 100}%"></div></div></div>`;
+  }).join("");
+}
+
+function origem(P) {
+  const l = Object.entries(P.origem).map(([nome, visitas]) => ({ nome, visitas })).sort((a, b) => b.visitas - a.visitas).slice(0, 7);
+  if (!l.length) { $("#origem").innerHTML = `<p class="hint">Sem visitas no período.</p>`; return; }
+  const topo = Math.max(1, ...l.map((o) => o.visitas));
+  $("#origem").innerHTML = l.map((o) => `<div class="hb"><span>${o.nome}</span>
+    <div class="track"><div class="fill" style="width:${o.visitas / topo * 100}%"></div></div><span class="n">${fmt(o.visitas)}</span></div>`).join("");
+}
+
+function colunas(itens, cada, titulo) {
+  const box = $("#dias"), tip = $("#tip");
+  const W = 900, H = 220, pb = 24, pt = 12;
+  const max = Math.max(1, ...itens.map((d) => d.pessoas));
+  const passo = W / itens.length, bw = Math.min(60, Math.max(4, passo - 4));
+  const y = (v) => pt + (H - pt - pb) * (1 - v / max);
+  let eixo = "";
+  let s = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Pessoas">`;
+  [0, max / 2, max].forEach((v) => s += `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/>`);
+  itens.forEach((d, i) => {
+    const x = i * passo + (passo - bw) / 2, yy = y(d.pessoas), h = Math.max(0, H - pb - yy);
+    const r = Math.min(4, bw / 2, h);
+    if (d.pessoas > 0) s += `<path d="M${x},${H - pb} V${yy + r} Q${x},${yy} ${x + r},${yy} H${x + bw - r} Q${x + bw},${yy} ${x + bw},${yy + r} V${H - pb} Z" fill="${d.rot === "hoje" ? "var(--accent)" : "var(--bar)"}"/>`;
+    s += `<rect x="${i * passo}" y="0" width="${passo}" height="${H}" fill="transparent" data-i="${i}"/>`;
+    if ((itens.length - 1 - i) % cada === 0) eixo += `<span style="position:absolute;left:${(x + bw / 2) / W * 100}%;transform:translateX(-50%)">${d.rot}</span>`;
+  });
+  s += `</svg>`;
+  box.insertAdjacentHTML("afterbegin", s + `<div class="sub" style="position:relative;height:18px;margin-top:-18px">${eixo}</div>`);
+  $("#maxdia").textContent = `Maior: ${fmt(max)} pessoas.`;
+  box.querySelectorAll("rect[data-i]").forEach((el) => {
+    const mostra = () => {
+      const d = itens[+el.dataset.i];
+      tip.innerHTML = `<b>${fmt(d.pessoas)}</b> pessoas · ${fmt(d.visitas)} visitas<br>${titulo(d)}`;
+      const bb = el.getBoundingClientRect(), cb = box.getBoundingClientRect();
+      tip.style.left = Math.min(cb.width - 70, Math.max(70, bb.left - cb.left + bb.width / 2)) + "px";
+      tip.style.top = (cb.height * (y(d.pessoas) / H)) + "px";
+      tip.style.display = "block";
+    };
+    el.addEventListener("mouseenter", mostra); el.addEventListener("touchstart", mostra, { passive: true });
+    el.addEventListener("mouseleave", () => tip.style.display = "none");
+  });
+}
+</script>
+</body>
+</html>

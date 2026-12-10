@@ -173,6 +173,12 @@
   .paybox .opt span{font-size:13.5px;font-weight:700;color:var(--ink2)}
   .paybox .opt .go{margin-top:10px;align-self:stretch;text-align:center;font-size:15px;color:var(--bg)}
   .paybox .opt .go.min{color:var(--min)}
+  .paybox button.opt{font:inherit;text-align:left;width:100%;cursor:pointer}
+  .checkout{position:fixed;inset:0;z-index:105;background:var(--bg);overflow-y:auto;padding:max(20px,env(safe-area-inset-top)) 16px max(28px,env(safe-area-inset-bottom));display:flex;justify-content:center}
+  .checkout[hidden]{display:none}
+  .checkout .paybox{max-width:480px}
+  .ck-sum{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 16px;font-weight:800}
+  .ck-sum small{display:block;font-size:12.5px;font-weight:700;color:var(--ink2)}
   .paybox ul{margin:0;padding:0 0 0 2px;list-style:none;display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:14.5px}
   .banner{border-radius:18px; padding:12px 14px; font-size:13.5px; font-weight:700; display:flex; align-items:center; gap:10px; line-height:1.4}
   .banner button{margin-left:auto; flex:none; border:0; border-radius:12px; padding:8px 12px; font-weight:800; font-size:13px; background:var(--lavInk); color:var(--lav)}
@@ -305,6 +311,10 @@
   .xbtn{width:36px; height:36px; border-radius:50%; border:0; background:var(--card2); color:var(--ink2); display:grid; place-items:center; flex:none}
   .sh-b{display:flex; flex-direction:column; gap:16px}
   .center{display:flex; flex-direction:column; align-items:center; gap:18px}
+  .lastside{display:flex; flex-direction:column; align-items:center; gap:2px; padding:14px 28px; border-radius:20px}
+  .lastside span{font-size:13px; font-weight:800; opacity:.8} .lastside b{font-size:30px; font-weight:900; line-height:1.1}
+  .btn.endside{display:flex; flex-direction:column; align-items:center; gap:2px; padding-top:16px; padding-bottom:16px}
+  .btn.endside b{font-size:19px; font-weight:900} .btn.endside small{font-size:11.5px; font-weight:800; opacity:.85}
   .hint{font-size:13.5px; font-weight:800; padding:8px 14px; border-radius:99px}
   .big-n{font-size:56px; font-weight:900; letter-spacing:-.02em; line-height:1; font-variant-numeric:tabular-nums}
   .sides{display:flex; gap:18px; justify-content:center}
@@ -475,6 +485,7 @@
 </div>
 
 <div class="paywall" id="paywall" hidden aria-live="polite"></div>
+<div class="checkout" id="checkout" hidden role="dialog" aria-modal="true" aria-label="Assinar o Mamei"></div>
 <div class="toast" id="toast" hidden><span id="toastMsg"></span><button id="toastUndo">Desfazer</button></div>
 
 <script type="module">
@@ -689,6 +700,7 @@ function localSave(){ try{ localStorage.setItem("bebe.events", JSON.stringify(S.
 var store={
   add:function(ev){
     ev.day=dayKey(ev.ts); if(ev.note==null) ev.note="";
+    if(S.uid && ev.by==null) ev.by=S.uid;
     if(S.mode==="sync"){ var ref=doc(collection(S.db,evPath())); ev.id=ref.id; setDoc(ref, stripId(ev)).catch(writeErr); touchMember(ev);
       S.events.unshift(Object.assign({},ev)); sortDesc(S.events); onData(); return ev.id; }
     ev.id="l"+Date.now()+Math.random().toString(36).slice(2,6);
@@ -731,7 +743,7 @@ function boot(){
     var app=initializeApp(firebaseConfig);
     var db=initializeFirestore(app,{ localCache:persistentLocalCache({ tabManager:persistentMultipleTabManager() }) });
     var auth=getAuth(app);
-    onAuthStateChanged(auth,function(u){ if(u){ S.uid=u.uid; startSync(db); } });
+    onAuthStateChanged(auth,function(u){ if(u){ S.uid=u.uid; S.user=u; startSync(db); } });
     signInAnonymously(auth).catch(function(e){ console.warn("auth",e); startLocal(); });
     setTimeout(function(){ if(S.mode==="loading") startLocal(); }, 12000);
   }catch(e){ console.warn("firebase",e); startLocal(); }
@@ -865,7 +877,7 @@ function evView(e,now){
         var o=(e.first||"E")==="E"?["E","D"]:["D","E"];
         var parts=o.filter(function(s){ return sideMs(e,s,now)>0; }).map(function(s){ return s+" "+Math.round(sideMs(e,s,now)/M)+" min"; });
         v.sub = v.ongoing? (e.run? "mamando · lado "+e.run : "pausada") : hm(e.ts)+"–"+hm(e.endTs)+" · "+parts.join(" · ")+(endSide(e)? " · terminou no "+endSide(e):"");
-      } else { v.title="Mamada"; v.sub = v.ongoing? "desde "+hm(e.ts) : hm(e.ts)+"–"+hm(e.endTs)+(e.detail? " · "+e.detail:""); }
+      } else { v.title="Mamada"; v.sub = v.ongoing? "desde "+hm(e.ts) : hm(e.ts)+"–"+hm(e.endTs)+(endSide(e)? " · terminou no "+sideName(endSide(e)) : e.detail? " · "+e.detail:""); }
       v.dur=dur(feedMs(e,now)); break;
     case "mamadeira":
       v.title="Mamadeira"; v.sub=(e.ml!=null? e.ml+" ml · ":"")+(e.milk==="formula"||/f[óo]rmula/i.test(e.detail||"")? "fórmula":"leite materno"); v.dur=e.ml!=null? e.ml+" ml":""; break;
@@ -902,9 +914,14 @@ function tapSide(k){
   store.update(f.id,p);
 }
 function sidesDetail(E,Dm){ return E>0&&Dm>0? "Ambos" : E>0? "Peito esq." : Dm>0? "Peito dir." : ""; }
-function finishFeed(silent){
+function finishFeed(silent,side){
   var now=Date.now(), f=openFeed(); if(!f){ if(!silent) toast("Toque num lado para começar"); return; }
-  if(!hasSides(f)){ store.update(f.id,{endTs:now}); if(!silent) toast("Mamada salva · "+dur(now-f.ts)); return; }
+  if(!hasSides(f)){
+    // cronômetro único: ao finalizar, marca em qual peito terminou (pra saber o último na próxima)
+    var p={endTs:now}; if(side){ p.end=side; p.detail=side==="E"?"Peito esq.":"Peito dir."; }
+    store.update(f.id,p);
+    if(!silent){ toast("Mamada salva · "+dur(now-f.ts)+(side? " · terminou no "+sideName(side):""), function(){ store.update(f.id,{endTs:null}); }); closeSheet(); }
+    return; }
   var E=sideMs(f,"E",now), Dm=sideMs(f,"D",now);
   if(E+Dm<3000){ store.remove(f.id); if(!silent) toast("Mamada muito curta — descartada"); closeSheet(); return; }
   store.update(f.id,{E:E, D:Dm, run:null, seg:null, endTs:now, end:f.end||f.run||f.first, detail:sidesDetail(E,Dm)});
@@ -956,8 +973,16 @@ function onData(){ render(); if(S.sheet==="sono" && !openSleep()) closeSheet(); 
 function renderTab(){ var fn=PAGES[S.tab]||PAGES.hoje; byId("app").innerHTML=fn(); tick();
   if(S.tab==="dicas" && !WEATHER && !weatherBusy && !weatherTried){ weatherTried=true; loadWeather(); } }
 
+function recorderTag(e){
+  if(S.mode!=="sync" || !e || !e.by) return "";
+  var named=0; for(var k in (S.members||{})){ if(S.members[k] && S.members[k].name) named++; }
+  if(named<2 && e.by===S.uid) return "";
+  var nm = e.by===S.uid ? "você" : ((S.members[e.by] && S.members[e.by].name) || "");
+  if(!nm) return "";
+  return ' · <span style="font-weight:700;opacity:.72">'+esc(nm)+'</span>';
+}
 function eventRow(e,now){ var v=evView(e,now);
-  return '<button class="li" data-a="openEv" data-v="'+esc(v.id)+'"><span class="sq c-'+v.c+'">'+v.e+'</span><span class="b"><span class="t" style="display:block">'+esc(v.title)+'</span><span class="s" style="display:block">'+subHtml(v)+'</span></span>'
+  return '<button class="li" data-a="openEv" data-v="'+esc(v.id)+'"><span class="sq c-'+v.c+'">'+v.e+'</span><span class="b"><span class="t" style="display:block">'+esc(v.title)+'</span><span class="s" style="display:block">'+subHtml(v)+recorderTag(e)+'</span></span>'
     +'<span class="r"><b>'+hm(v.ts)+'</b><small data-ago="'+v.ts+'">'+ago(now-v.ts)+'</small></span></button>'; }
 
 var PAGES={};
@@ -979,7 +1004,7 @@ PAGES.hoje=function(){
   if(f){
     html+='<div class="live c-pea" data-a="feedMode" data-v="peito"><div class="live-h"><span class="dot"></span><span data-live="feedLabel"></span></div>'
       +'<div class="live-n" data-live="feedTotal"></div><div class="between"><div class="num" style="font-size:14px;font-weight:700">'+(hasSides(f)? 'E <span data-live="feedE"></span> · D <span data-live="feedD"></span>' : 'desde '+hm(f.ts))+'</div>'
-      +'<div class="row" style="gap:8px">'+(hasSides(f)?'<button class="lbtn" data-a="switchSide">Trocar lado</button>':'')+'<button class="lbtn solid pea" data-a="finishFeed">Finalizar</button></div></div></div>';
+      +'<div class="row" style="gap:8px">'+(hasSides(f)?'<button class="lbtn" data-a="switchSide">Trocar lado</button>':'')+(hasSides(f)?'<button class="lbtn solid pea" data-a="finishFeed">Finalizar</button>':'<button class="lbtn solid pea" data-a="feedMode" data-v="peito">Finalizar</button>')+'</div></div></div>';
   } else if(sl){
     html+='<div class="live c-lav" data-a="sheet" data-v="sono"><div class="live-h">😴 <span>'+((sl.night!=null?sl.night:isNight(sl.ts))?"Sono noturno":"Soneca")+'</span></div>'
       +'<div class="live-n" data-live="sleepTimer"></div><div class="between"><div style="font-size:14px;font-weight:700">desde '+hm(sl.ts)+'</div>'
@@ -987,7 +1012,7 @@ PAGES.hoje=function(){
   } else {
     var lf=lastWhere(function(e){ return e.type==="feed" && e.endTs; });
     var desc="nenhuma ainda";
-    if(lf){ var k=K(lf); desc= k==="mamadeira"? "mamadeira"+(lf.ml!=null?" "+lf.ml+" ml":"") : hasSides(lf)? "peito · terminou no "+(endSide(lf)||"?") : (lf.detail? lf.detail.toLowerCase() : "mamada de "+dur(lf.endTs-lf.ts)); }
+    if(lf){ var k=K(lf); desc= k==="mamadeira"? "mamadeira"+(lf.ml!=null?" "+lf.ml+" ml":"") : hasSides(lf)||endSide(lf)? "peito · terminou no "+(endSide(lf)? sideName(endSide(lf)) : "?") : (lf.detail? lf.detail.toLowerCase() : "mamada de "+dur(lf.endTs-lf.ts)); }
     var ns=nextSide();
     html+='<div class="duo"><button class="stat c-pea press" data-a="feedMode" data-v="peito"><span class="k">Última mamada</span><span class="n" data-ago-short="'+(lf?lf.endTs:"")+'">'+(lf? ago(now-lf.endTs).replace("há ","") : "—")+'</span><span class="d">'+esc(desc)+(lf? '<br>terminou às '+hm(lf.endTs) : '')+'</span><span class="tag">Toque para iniciar</span></button>';
     var ls=lastWhere(function(e){ return e.type==="sleep" && e.endTs; });
@@ -1005,7 +1030,7 @@ PAGES.hoje=function(){
 
   var ns2=nextSide(), vd=vitDToday(), tt=tummyMinToday();
   html+='<div class="col" style="gap:10px"><div class="acts">'
-    +act("peito", "Peito", f? (hasSides(f)? (f.run? "mamando · lado "+f.run : "mamada pausada") : "mamando agora") : "iniciar no peito", 'data-a="feedMode" data-v="peito"')
+    +act("peito", "Peito", f? (hasSides(f)? (f.run? "mamando · lado "+f.run : "mamada pausada") : "mamando agora") : (lastPeitoEnd()? "último: "+sideName(lastPeitoEnd()) : "iniciar no peito"), 'data-a="feedMode" data-v="peito"')
     +act("mamadeira","Mamadeira","registrar ml",'data-a="feedMode" data-v="mamadeira"')
     +act("sono", sl?"Acordou":"Dormir", sl?"encerrar sono":"iniciar sono", sl?'data-a="wake"':'data-a="startSleep"')
     +act("fralda","Fralda","xixi ou cocô",'data-a="sheet" data-v="fralda"')
@@ -1093,7 +1118,7 @@ function chips(opts,cur,act,cls){ return '<div class="chips'+(cls?" "+cls:"")+'"
 PAGES.crescer=function(){
   var d=ageDays(), html='<h1 class="pg-title">Crescer</h1>';
   ensureMeasures();
-  if(d==null) return '<div class="pg">'+html+'<div class="card"><div class="card-t">Qual a data de nascimento?</div><div class="muted" style="font-weight:600">Com ela o app mostra idade, marcos, vacinas e as curvas da OMS.</div><button class="btn min" data-a="sheet" data-v="bebe">Definir nascimento</button></div></div>';
+  if(d==null) return '<div class="pg">'+html+'<div class="card"><div class="card-t">Qual a data de nascimento?</div><div class="muted" style="font-weight:600">Com ela o app mostra idade, marcos, vacinas e as curvas de crescimento recomendadas pela SBP.</div><button class="btn min" data-a="sheet" data-v="bebe">Definir nascimento</button></div></div>';
   var wk=Math.floor(d/7), rem=d%7, br=msBracket(), done=S.cfg.milestones||{};
   var nextM=br.items.filter(function(m){ return !done[m[0]]; })[0];
   var big= d<91? wk+(wk===1?" semana":" semanas") : ageShort(d);
@@ -1113,7 +1138,7 @@ PAGES.crescer=function(){
   var cnt=br.items.filter(function(m){ return done[m[0]]; }).length;
   html+='<div class="card" style="gap:4px"><div class="between" style="padding-bottom:6px"><div class="card-t">Marcos · '+br.title+'</div><div class="cap" style="font-size:13px;font-weight:800">'+cnt+' de '+br.items.length+'</div></div>'
     +br.items.map(function(m){ var t=done[m[0]]; return '<button class="chk" role="checkbox" aria-checked="'+(!!t)+'" data-a="milestone" data-v="'+m[0]+'"><span class="box">'+(t?ic("check",16):"")+'</span><span class="t">'+esc(m[1])+'</span><span class="w">'+(t? dmy(t) : m[2])+'</span></button>'; }).join("")
-    +'<div class="cap" style="padding-top:6px;font-weight:600">São referências de idade, não prazos. Na dúvida, converse com o pediatra.</div></div>';
+    +'<div class="cap" style="padding-top:6px;font-weight:600">Marcos em linha com a Sociedade Brasileira de Pediatria (SBP) — são referências de idade, não prazos. Na dúvida, converse com o pediatra.</div></div>';
 
   var vd=S.cfg.vaccines||{}, nowT=Date.now();
   var list=VACCINES.map(function(v){ return {id:v[0], name:v[1], m:v[2], when:vacDate(v[2]), done:vd[v[0]]}; });
@@ -1130,7 +1155,7 @@ PAGES.crescer=function(){
 
 function growthCard(d){
   var html='<div class="card" style="padding:16px 14px"><div class="between" style="padding:0 4px"><div class="card-t">Curvas de crescimento</div><button class="pill-btn min" data-a="sheet" data-v="medidas">+ Medida</button></div>';
-  if(!S.cfg.sex){ return html+'<div style="padding:0 4px" class="col"><div class="muted" style="font-weight:600;margin-bottom:10px">As curvas da OMS são diferentes para meninas e meninos.</div>'+chips([["f","Menina"],["m","Menino"]],"","setSex")+'</div></div>'; }
+  if(!S.cfg.sex){ return html+'<div style="padding:0 4px" class="col"><div class="muted" style="font-weight:600;margin-bottom:10px">As curvas de crescimento são diferentes para meninas e meninos.</div>'+chips([["f","Menina"],["m","Menino"]],"","setSex")+'</div></div>'; }
   var mt=S.metric, key={kg:"weight",cm:"height",pc:"head"}[mt];
   html+=seg([["kg","Peso"],["cm","Comprimento"],["pc","Perímetro"]], mt, "metric", "sm");
   var birthT=new Date(S.cfg.birth+"T00:00:00").getTime();
@@ -1159,7 +1184,7 @@ function growthCard(d){
     pct+=" · dia "+Math.round(lp.d); }
   html+='<div class="between" style="padding:0 4px;align-items:baseline"><div style="font-size:28px;font-weight:900">'+latest+'</div><div style="font-size:13px;font-weight:800" class="t-lav">'+pct+'</div></div>'
     +'<div class="chart"><svg viewBox="0 0 '+W+' '+Hh+'" role="img" aria-label="Curva de crescimento">'+svg+'</svg></div>'
-    +'<div class="cap" style="padding:0 4px;font-weight:600">Faixas: percentis 3–97 e 15–85 da OMS para '+(S.cfg.sex==="m"?"meninos":"meninas")+'. Linha tracejada: mediana. '+(mt==="pc"?"":"")+'</div></div>';
+    +'<div class="cap" style="padding:0 4px;font-weight:600">Faixas: percentis 3–97 e 15–85 (padrão OMS, recomendado pela SBP) para '+(S.cfg.sex==="m"?"meninos":"meninas")+'. Linha tracejada: mediana. '+(mt==="pc"?"":"")+'</div></div>';
   return html;
 }
 
@@ -1240,7 +1265,7 @@ PAGES.dicas=function(){
   [DTIPS[s%DTIPS.length], DTIPS[(s+3)%DTIPS.length], DTIPS[(s+5)%DTIPS.length]].forEach(function(t){
     html+='<div class="card" style="flex-direction:row;gap:12px;align-items:flex-start;padding:14px"><span style="font-size:22px">'+t.ic+'</span><span style="font-weight:600;line-height:1.5">'+t.b+'</span></div>';
   });
-  html+='<div class="cap" style="font-weight:600;padding:4px 2px">Orientações gerais — não substituem o pediatra.</div>';
+  html+='<div class="cap" style="font-weight:600;padding:4px 2px">Orientações gerais baseadas na Sociedade Brasileira de Pediatria (SBP) — não substituem o pediatra.</div>';
   return '<div class="pg" style="gap:14px">'+html+'</div>';
 };
 
@@ -1324,13 +1349,19 @@ SHEETS.feed=function(){
   if(S.feedMode==="peito"){
     var f=openFeed();
     if(!f){
-      html+='<div class="center" style="gap:16px"><div class="hint c-pea">Um cronômetro só — registra o tempo total no peito, sem precisar escolher ou trocar de lado.</div>'
+      var le=lastPeitoEnd();
+      html+='<div class="center" style="gap:16px">'
+        +(le? '<div class="lastside c-pea"><span>Último peito</span><b>'+(le==="E"?"Esquerdo":"Direito")+'</b></div>' : '')
+        +'<div class="hint c-pea">Um cronômetro só. No final você marca em qual peito terminou.</div>'
         +'<button class="btn pea x2" data-a="startPeito">Começar a mamar</button></div>';
     } else {
-      html+='<div class="center" style="gap:16px">'+startBox("Começou às",f.ts)
+      var lp=lastPeitoEnd();
+      html+='<div class="center" style="gap:16px">'+(lp? '<div class="hint c-pea">Última mamada terminou no <b>'+sideName(lp)+'</b></div>' : '')+startBox("Começou às",f.ts)
         +'<div class="breath c-pea"><div style="font-size:13px;font-weight:800">Mamando no peito</div><div class="num" style="font-size:46px;font-weight:900;line-height:1" data-live="feedTotal"></div><div style="font-size:13px;font-weight:700">desde '+hm(f.ts)+'</div></div>'
         +'<div class="cap" style="font-size:13px;font-weight:600;text-align:center">Dá pra corrigir o horário de início acima se esqueceu de apertar na hora.</div>'
-        +'<div class="btns" style="width:100%"><button class="btn gray" data-a="discardFeed">Descartar</button><button class="btn pea x2" data-a="finishFeed">Finalizar e salvar</button></div></div>';
+        +'<div style="width:100%;display:flex;flex-direction:column;gap:10px"><div style="font-size:15px;font-weight:800;text-align:center">Terminou em qual peito?</div>'
+        +'<div class="btns">'+["E","D"].map(function(k){ return '<button class="btn pea endside" data-a="finishSide" data-v="'+k+'"><b>'+(k==="E"?"Esquerdo":"Direito")+'</b>'+(lp===k?'<small>foi o último</small>':'')+'</button>'; }).join("")+'</div>'
+        +'<button class="btn gray" data-a="discardFeed">Descartar</button></div></div>';
     }
   } else if(S.feedMode==="mamadeira"){
     var b=S.bottle;
@@ -1491,7 +1522,7 @@ SHEETS.evento=function(){
   html+=timeBox("ev_ts", sess?"Início":"Horário", e.ts);
   if(sess) html+=timeBox("ev_end","Fim (vazio = em andamento)", e.endTs);
   if(k==="peito" && e.endTs && hasSides(e)) html+='<div class="duo"><div class="field"><label for="ev_E">Esquerdo (min)</label><input class="inp" id="ev_E" inputmode="numeric" value="'+Math.round(sideMs(e,"E",Date.now())/M)+'"></div><div class="field"><label for="ev_D">Direito (min)</label><input class="inp" id="ev_D" inputmode="numeric" value="'+Math.round(sideMs(e,"D",Date.now())/M)+'"></div></div>';
-  if(k==="peito" && !hasSides(e)) html+='<div class="field"><label>Detalhe</label>'+chips(["Peito esq.","Peito dir.","Ambos"].map(function(x){ return [x,x,"pea"]; }), S.arg.detail, "evDetail")+'</div>';
+  if(k==="peito" && !hasSides(e)) html+='<div class="field"><label>Terminou em qual peito</label>'+chips(["Peito esq.","Peito dir.","Ambos"].map(function(x){ return [x,x,"pea"]; }), S.arg.detail, "evDetail")+'</div>';
   if(k==="mamadeira") html+='<div class="field"><label for="ev_ml">Quantidade (ml)</label><input class="inp" id="ev_ml" inputmode="numeric" value="'+(e.ml!=null?e.ml:"")+'"></div><div class="field"><label>Leite</label>'+chips([["materno","Leite materno","pea"],["formula","Fórmula","pea"]], S.arg.milk, "evMilk", "fill")+'</div>';
   if(k==="bomba") html+='<div class="field"><label for="ev_pE">Quantidade (ml)</label><input class="inp" id="ev_pE" inputmode="numeric" value="'+((e.E||0)+(e.D||0))+'"></div>';
   if(e.type==="sleep") html+='<div class="field"><label>Tipo</label>'+chips([["0","Soneca"],["1","Noturno"]], S.arg.night, "evNight")+'</div>';
@@ -1526,7 +1557,7 @@ SHEETS.apagar=function(){
 SHEETS.bebe=function(){
   return '<div class="field"><label for="b_name">Nome</label><input class="inp" id="b_name" maxlength="28" value="'+esc(S.cfg.name||"")+'" placeholder="ex: Helena"></div>'
     +'<div class="field"><label for="b_birth">Data de nascimento</label><input class="inp" type="date" id="b_birth" value="'+(S.cfg.birth||"")+'"></div>'
-    +'<div class="field"><label>Sexo <span style="font-weight:600">(para as curvas da OMS)</span></label>'+chips([["f","Menina"],["m","Menino"]], S.arg.sex!==undefined? S.arg.sex : S.cfg.sex, "bSex", "fill")+'</div>'
+    +'<div class="field"><label>Sexo <span style="font-weight:600">(para as curvas de crescimento)</span></label>'+chips([["f","Menina"],["m","Menino"]], S.arg.sex!==undefined? S.arg.sex : S.cfg.sex, "bSex", "fill")+'</div>'
     +'<button class="btn lav" data-a="saveBaby">Salvar</button>';
 };
 SHEETS.eu=function(){
@@ -1577,6 +1608,7 @@ var A={
   tapSide:function(v){ tapSide(v); },
   switchSide:function(v,el,ev){ ev.stopPropagation(); var f=openFeed(); tapSide(f&&f.run==="E"?"D":"E"); },
   finishFeed:function(v,el,ev){ ev.stopPropagation(); finishFeed(); },
+  finishSide:function(v){ finishFeed(false,v); },
   discardFeed:discardFeed,
   startSleep:startSleep,
   wake:function(v,el,ev){ ev.stopPropagation(); wake(); },
@@ -1716,7 +1748,7 @@ function saveEv(){
     if(p.endTs===null && e.endTs){ /* reabrir */ }
     else if(p.endTs && !e.endTs){ var E=sideMs(e,"E",p.endTs), Dm=sideMs(e,"D",p.endTs); p.E=E; p.D=Dm; p.run=null; p.seg=null; p.detail=sidesDetail(E,Dm); }
   }
-  if(k==="peito" && !hasSides(e)) p.detail=S.arg.detail||"";
+  if(k==="peito" && !hasSides(e)){ p.detail=S.arg.detail||""; p.end= /esq/i.test(p.detail)? "E" : /dir/i.test(p.detail)? "D" : null; }
   if(k==="mamadeira"){ var ml=parseInt((byId("ev_ml").value||"").replace(/\D/g,""),10); p.ml=isNaN(ml)?null:ml; p.milk=S.arg.milk; p.detail=S.arg.milk==="formula"?"Fórmula":"Mamadeira"; p.endTs=ts; }
   if(k==="bomba"){ var pe=parseInt(byId("ev_pE").value,10)||0, diff=pe-((e.E||0)+(e.D||0)); p.E=pe; p.D=0; p.note="Extraiu "+pe+" ml"; if(diff) saveCfg({stock:Math.max(0,(S.cfg.stock||0)+diff)}); }
   if(e.type==="sleep") p.night=S.arg.night==="1";
@@ -2009,11 +2041,12 @@ var OB={step:0, name:"", birth:"", sex:null};
      trialStart  – criado pelo app (só uma vez, hora do servidor)
      plan        – "pago" | "vitalicio" | "fundador" (já usava antes)   (só o robô/console escreve)
      paidUntil   – ms; checkout:{vista,parcelado} – links (robô)
+     plan "mensal" + subId, subStatus, subNext – assinatura mensal (functions/subs.js)
    O robô (server/billing.js, GitHub Actions) cria os links e confirma
    os pagamentos. Na volta do Mercado Pago o app libera na hora
    (provisório, 2 dias) até o robô confirmar.
    ===================================================================== */
-var TRIAL_DAYS=7, PRICE_VISTA="R$ 129", PRICE_PARC="12x de R$ 12,90";
+var TRIAL_DAYS=7, PRICE_VISTA="R$ 129", PRICE_PARC="12x de R$ 12,90", PRICE_MES="R$ 12,90/mês";
 S.bill=null;
 (function(){ // volta do checkout
   var q=new URLSearchParams(location.search);
@@ -2057,8 +2090,10 @@ function watchBilling(db){
     if(!snap.exists()){ setDoc(ref,{trialStart:serverTimestamp()}).then(function(){ track("start_trial",{trial_days:TRIAL_DAYS}); saveAttribution(); }).catch(function(e){ console.warn("billing",e); }); return; }
     var d=snap.data()||{};
     if(!d.plan) saveAttribution();
-    S.bill={ trialStart: d.trialStart&&d.trialStart.toMillis? d.trialStart.toMillis() : null, plan:d.plan||null, paidUntil:d.paidUntil||0, checkout:d.checkout||null };
+    S.bill={ trialStart: d.trialStart&&d.trialStart.toMillis? d.trialStart.toMillis() : null, plan:d.plan||null, paidUntil:d.paidUntil||0, checkout:d.checkout||null,
+      subId:d.subId||null, subStatus:d.subStatus||"", subNext:d.subNext||0, subCharges:d.subCharges||0 };
     if(d.plan) { try{ localStorage.removeItem("mamei.paidPending"); }catch(e){} }
+    if(CK.payId && String(d.paymentId)===String(CK.payId) && d.plan==="pago") ckPaid();
     render();
   }, function(e){ console.warn("billing",e); });
 }
@@ -2066,19 +2101,157 @@ function billState(){
   if(S.mode!=="sync" || !S.bill || !S.bill.trialStart) return {s:"ok"};
   var b=S.bill, now=Date.now();
   if(b.plan==="vitalicio"||b.plan==="fundador") return {s:"vitalicio"};
-  if(b.plan==="pago" && b.paidUntil>now) return {s:"pago", until:b.paidUntil};
+  if((b.plan==="pago"||b.plan==="mensal") && b.paidUntil>now) return {s:"pago", until:b.paidUntil, mensal:b.plan==="mensal"};
   var pend=0; try{ pend=+localStorage.getItem("mamei.paidPending")||0; }catch(e){}
   if(pend && now-pend<2*D) return {s:"pago", pending:true};
   var end=b.trialStart+TRIAL_DAYS*D;
   if(now<end) return {s:"trial", left:Math.min(TRIAL_DAYS,Math.max(1,Math.ceil((end-now)/D)))};
-  return {s:"fim", renew: b.plan==="pago"};
+  return {s:"fim", renew: b.plan==="pago"||(b.plan==="mensal"&&b.subCharges>0), mensal:b.plan==="mensal"};
 }
 function payButtons(){
   var c=S.bill&&S.bill.checkout;
+  if(MP_PUBLIC_KEY) return planOpts();
   if(!c||!c.vista) return '<div class="card" style="gap:6px"><div style="font-weight:800">Preparando seu link de pagamento…</div><div class="cap" style="font-weight:600">Leva alguns minutinhos. Pode fechar e voltar daqui a pouco.</div></div>';
   return '<a class="opt hot" href="'+esc(c.parcelado||c.vista)+'"><span>No cartão</span><b>'+PRICE_PARC+'</b><span>1 ano de Mamei</span><span class="btn go">Assinar no cartão</span></a>'
     +'<a class="opt" href="'+esc(c.vista)+'"><span>À vista, no Pix ou cartão</span><b>'+PRICE_VISTA+'</b><span>1 ano de Mamei, menos de R$ 11 por mês</span><span class="btn min go">Pagar à vista</span></a>';
 }
+/* Checkout transparente: o Payment Brick do Mercado Pago roda aqui dentro.
+   O cartão é tokenizado pelo Brick (o número nunca passa pelo nosso servidor);
+   a Cloud Function mpPagar cria o pagamento com o preço do plano e libera
+   a família na hora se aprovar. Pix aparece no Status Screen Brick e libera
+   pelo webhook. Sem MP_PUBLIC_KEY o app volta pros links do Checkout Pro. */
+var MP_PUBLIC_KEY="APP_USR-440f0239-83e8-4842-815e-f27d8d36e3d2";
+var PAY_URL="https://southamerica-east1-diario-bebe-b561d.cloudfunctions.net/mpPagar";
+var SUB_URL="https://southamerica-east1-diario-bebe-b561d.cloudfunctions.net/mpAssinar";
+var CANCEL_URL="https://southamerica-east1-diario-bebe-b561d.cloudfunctions.net/mpCancelar";
+var PLANOS={ mensal:{ amount:12.9, head:"Mamei mensal", nome:"No cartão", sub:"cancele quando quiser", preco:PRICE_MES },
+  vista:{ amount:129, head:"1 ano de Mamei", nome:"À vista", sub:"Pix ou cartão em 1x", preco:PRICE_VISTA } };
+var CK={ plan:null, ctrl:null, mp:null, key:null, payId:null };
+function planOpts(){
+  return '<button class="opt hot" data-a="checkout" data-v="mensal"><span>Mensal, no cartão</span><b>'+PRICE_MES+'</b><span>Cancele quando quiser, direto no app</span><span class="btn go">Assinar mensal</span></button>'
+    +'<button class="opt" data-a="checkout" data-v="vista"><span>Anual à vista, no Pix ou cartão</span><b>'+PRICE_VISTA+'</b><span>1 ano de Mamei, sai 2 meses grátis</span><span class="btn min go">Pagar à vista</span></button>';
+}
+function loadMP(){
+  if(window.MercadoPago) return Promise.resolve();
+  if(!loadMP.p) loadMP.p=new Promise(function(ok,fail){ var sc=document.createElement("script"); sc.src="https://sdk.mercadopago.com/js/v2";
+    sc.onload=ok; sc.onerror=function(){ loadMP.p=null; fail(new Error("sdk")); }; document.head.appendChild(sc); });
+  return loadMP.p;
+}
+function ckKey(){ return (crypto.randomUUID? crypto.randomUUID() : String(Date.now())+"-"+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)); }
+function ckUnmount(){ try{ if(CK.ctrl) CK.ctrl.unmount(); }catch(e){} CK.ctrl=null; }
+function ckShell(inner){
+  var el=byId("checkout"); el.hidden=false; document.body.classList.add("lock");
+  el.innerHTML='<div class="paybox"><div class="sh-h"><h2 style="font-size:22px;margin:0">Assinar o Mamei</h2><button class="xbtn" data-a="ckClose" aria-label="Fechar">✕</button></div>'+inner
+    +'<div class="cap" style="font-weight:600;text-align:center;line-height:1.5">Pagamento seguro pelo Mercado Pago. Os dados do cartão vão direto pra eles.<br>Dúvidas: contato@mamei.com.br</div></div>';
+}
+function ckSummary(plan){ var P=PLANOS[plan];
+  return '<div class="ck-sum"><span>'+esc(P.head)+'<small>'+esc(P.nome)+' · '+esc(P.sub)+'</small></span><span style="text-align:right">'+esc(P.preco)+'<br><button class="link" data-a="checkout" style="font-size:12.5px;font-weight:800">trocar</button></span></div>'; }
+function ckFail(msg){ var b=byId("ckBrick"); if(b) b.innerHTML='<div class="card" style="gap:8px"><div style="font-weight:800">'+esc(msg)+'</div><button class="btn min" data-a="checkout" data-v="'+esc(CK.plan||"")+'">Tentar de novo</button></div>'; }
+function openCheckout(plan){
+  ckUnmount(); CK.payId=null;
+  if(!PLANOS[plan]){ CK.plan=null; ckShell(planOpts()); return; }
+  CK.plan=plan; CK.key=ckKey();
+  saveAttribution();
+  track("begin_checkout",{ plan:plan, value:PLANOS[plan].amount, currency:"BRL", from: byId("paywall").hidden? "familia" : "paywall" });
+  ckShell(ckSummary(plan)
+    +(plan==="mensal"? '<div class="cap" style="font-weight:700;line-height:1.5;padding:0 4px">'+ckSubText()+'</div>' : '')
+    +(plan==="vista"? '<div class="cap" style="font-weight:700;line-height:1.5;padding:0 4px">No Pix, o QR e o código copia e cola aparecem <b>aqui na tela</b> logo depois de tocar em Pagar. O e-mail é só pro comprovante.</div>' : '')
+    +'<div id="ckBrick"><div class="cap" style="text-align:center;font-weight:700;padding:30px 0">Carregando…</div></div>');
+  loadMP().then(function(){
+    if(CK.plan!==plan) return;
+    CK.mp=CK.mp||new window.MercadoPago(MP_PUBLIC_KEY,{ locale:"pt-BR" });
+    byId("ckBrick").innerHTML="";
+    var theme=document.documentElement.classList.contains("dark")? "dark" : "default";
+    if(plan==="mensal") return CK.mp.bricks().create("cardPayment","ckBrick",{
+      initialization: ckEmail()? { amount:12.9, payer:{ email:ckEmail() } } : { amount:12.9 },
+      customization:{ paymentMethods:{ minInstallments:1, maxInstallments:1, types:{ excluded:["debit_card","prepaid_card"] } }, visual:{ style:{ theme:theme } } },
+      callbacks:{ onReady:function(){}, onSubmit:function(d){ return ckSub(d && d.formData || d); }, onError:function(e){ console.warn("brick",e); } }
+    }).then(function(c){ CK.ctrl=c; });
+    var pm={ bankTransfer:"all", creditCard:"all", debitCard:"all", maxInstallments:1 };
+    return CK.mp.bricks().create("payment","ckBrick",{
+      initialization: ckEmail()? { amount:PLANOS[plan].amount, payer:{ email:ckEmail() } } : { amount:PLANOS[plan].amount },
+      customization:{ paymentMethods:pm, visual:{ style:{ theme: document.documentElement.classList.contains("dark")? "dark" : "default" } } },
+      callbacks:{
+        onReady:function(){},
+        onSubmit:function(d){ return ckPay(plan, d && d.formData || d); },
+        onError:function(e){ console.warn("brick",e); }
+      }
+    }).then(function(c){ CK.ctrl=c; });
+  }).catch(function(e){ console.warn("checkout",e); ckFail("Não deu pra abrir o pagamento. Confere a internet."); });
+}
+function ckEmail(){ var e=""; try{ e=localStorage.getItem("mamei.email")||""; }catch(x){} return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)? e : ""; }
+function ckPay(plan,form){
+  try{ var em=form&&form.payer&&form.payer.email; if(em) localStorage.setItem("mamei.email", String(em).slice(0,120)); }catch(x){} // só neste aparelho, pra não pedir de novo
+  track("add_payment_info",{ plan:plan, value:PLANOS[plan].amount, currency:"BRL", method:(form&&form.payment_method_id)||"" });
+  return (S.user? S.user.getIdToken() : Promise.reject(new Error("sem login"))).then(function(tok){
+    return fetch(PAY_URL,{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok },
+      body:JSON.stringify({ fid:FID, plano:plan, key:CK.key, form:form }) });
+  }).then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ return { ok:r.ok, st:r.status, j:j }; }); },
+    function(e){ toast("Sem conexão com o pagamento. Confere a internet e tenta de novo."); throw e; }) // mesma chave: não cobra 2x
+  .then(function(x){
+    if(x.st>=400 && x.st<500) CK.key=ckKey(); // resposta do servidor: próxima tentativa é um pagamento novo
+    if(!x.ok || !x.j.id){
+      toast(x.j && x.j.erro==="recusado"? "Pagamento recusado. Confere os dados ou tenta outro cartão." : "Não deu pra concluir. Tenta de novo?");
+      throw new Error(x.j && x.j.erro || "falhou");
+    }
+    CK.key=ckKey();
+    ckStatus(x.j);
+  });
+}
+function ckSubText(){
+  var t=S.bill&&S.bill.trialStart? S.bill.trialStart+TRIAL_DAYS*D : 0;
+  return t>Date.now()+3600000? 'Nada é cobrado agora. A 1ª cobrança de R$ 12,90 é em <b>'+esc(fmtDate(t))+'</b>, quando acaba o teste grátis. Cancela quando quiser na aba Família.'
+    : 'R$ 12,90 por mês no cartão. Cancela quando quiser na aba Família, sem multa.';
+}
+function ckPost(url,body){
+  return (S.user? S.user.getIdToken() : Promise.reject(new Error("sem login"))).then(function(tok){
+    return fetch(url,{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+tok }, body:JSON.stringify(body) });
+  }).then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ return { ok:r.ok, st:r.status, j:j }; }); },
+    function(e){ toast("Sem conexão. Confere a internet e tenta de novo."); throw e; });
+}
+function ckSub(form){
+  try{ var em=form&&form.payer&&form.payer.email; if(em) localStorage.setItem("mamei.email", String(em).slice(0,120)); }catch(x){}
+  track("add_payment_info",{ plan:"mensal", value:12.9, currency:"BRL", method:(form&&form.payment_method_id)||"" });
+  return ckPost(SUB_URL,{ fid:FID, form:form }).then(function(x){
+    if(!x.ok || !x.j.id){
+      toast(x.j && x.j.erro==="recusado"? "Cartão recusado. Confere os dados ou tenta outro cartão." : (x.j && x.j.erro) || "Não deu pra concluir. Tenta de novo?");
+      throw new Error(x.j && x.j.erro || "falhou");
+    }
+    track("subscribe",{ plan:"mensal", value:12.9, currency:"BRL" });
+    ckUnmount();
+    ckShell('<div class="card center" style="gap:10px;padding:26px 18px;text-align:center"><div style="font-size:44px">💜</div><h2 style="margin:0">Assinatura ativa!</h2>'
+      +'<div class="cap" style="font-weight:700;line-height:1.5">'+(x.j.next>Date.now()+3600000? 'A 1ª cobrança de R$ 12,90 é em '+esc(fmtDate(x.j.next))+'.' : 'R$ 12,90 por mês no cartão.')+' Pra cancelar, é só ir na aba Família.</div></div>'
+      +'<button class="btn min" data-a="ckClose">Começar a usar 💜</button>');
+  });
+}
+A.subCancel=function(v,el){
+  if(!window.confirm("Cancelar a assinatura do Mamei? Você continua usando até o fim do período já pago.")) return;
+  if(el) el.disabled=true;
+  ckPost(CANCEL_URL,{ fid:FID }).then(function(x){
+    if(!x.ok){ toast("Não deu pra cancelar agora. Tenta de novo ou fala com contato@mamei.com.br"); if(el) el.disabled=false; return; }
+    track("cancel_subscription",{ plan:"mensal" });
+    toast(x.j.paidUntil>Date.now()? "Assinatura cancelada. Liberado até "+fmtDate(x.j.paidUntil)+"." : "Assinatura cancelada.");
+  }).catch(function(){ if(el) el.disabled=false; });
+};
+function ckStatus(res){
+  ckUnmount(); CK.payId=res.id;
+  if(res.status==="approved"){ try{ localStorage.setItem("mamei.paidPending", String(Date.now())); }catch(e){} }
+  ckShell('<div id="ckBrick"></div><div id="ckAfter"></div>');
+  CK.mp.bricks().create("statusScreen","ckBrick",{
+    initialization:{ paymentId:String(res.id) },
+    customization:{ visual:{ hideStatusDetails:false, hideTransactionDate:true, style:{ theme: document.documentElement.classList.contains("dark")? "dark" : "default" } } },
+    callbacks:{ onReady:function(){}, onError:function(e){ console.warn("status",e); } }
+  }).then(function(c){ CK.ctrl=c; });
+  var after= res.status==="approved"? '<button class="btn min" data-a="ckClose">Começar a usar 💜</button>'
+    : res.status==="rejected"? '<button class="btn min" data-a="checkout" data-v="'+esc(CK.plan)+'">Tentar de novo</button>'
+    : '<div class="cap" style="font-weight:700;text-align:center;line-height:1.5">Assim que o pagamento cair, o Mamei libera sozinho. Pode deixar essa tela aberta.</div>';
+  byId("ckAfter").innerHTML=after;
+  if(res.status==="approved") render();
+}
+function ckPaid(){ toast("Pagamento aprovado! Obrigado por assinar o Mamei 💜"); var a=byId("ckAfter"); if(a) a.innerHTML='<button class="btn min" data-a="ckClose">Começar a usar 💜</button>'; CK.payId=null; }
+function closeCheckout(){ ckUnmount(); CK.plan=null; CK.payId=null; var el=byId("checkout"); el.hidden=true; el.innerHTML=""; if(byId("sheetWrap").hidden) document.body.classList.remove("lock"); render(); }
+A.checkout=function(v){ openCheckout(v); };
+A.ckClose=closeCheckout;
 function renderPaywall(){
   var el=byId("paywall"); if(!el) return;
   var st=billState();
@@ -2086,22 +2259,27 @@ function renderPaywall(){
   if(!pwSeen){ pwSeen=true; track("paywall_view",{reason: st.renew? "renovacao" : "fim_teste"}); }
   el.hidden=false;
   el.innerHTML='<div class="paybox"><div style="font-size:44px">🌙</div>'
-    +'<h2>'+(st.renew? "Seu ano de Mamei acabou" : "Seus 7 dias grátis acabaram")+'</h2>'
+    +'<h2>'+(st.renew? (st.mensal? "Sua assinatura do Mamei acabou" : "Seu ano de Mamei acabou") : "Seus 7 dias grátis acabaram")+'</h2>'
     +'<div class="muted" style="font-weight:600;line-height:1.5">Tá tudo guardado: o diário'+(S.cfg.name? " do "+esc(S.cfg.name):"")+', os gráficos e a família. Assine pra continuar registrando.</div>'
-    +'<ul><li>✓ Mamadas, sono e fraldas com um toque</li><li>✓ Família toda no mesmo diário</li><li>✓ Lembretes, gráficos e relatório pro pediatra</li><li>✓ Calma, dicas do dia e curvas da OMS</li></ul>'
+    +'<ul><li>✓ Mamadas, sono e fraldas com um toque</li><li>✓ Família toda no mesmo diário</li><li>✓ Lembretes, gráficos e relatório pro pediatra</li><li>✓ Calma, dicas do dia e curvas de crescimento</li></ul>'
     +payButtons()
     +'<div class="cap" style="font-weight:600;text-align:center;line-height:1.5">Pagamento seguro pelo Mercado Pago. Já pagou? Pode levar alguns minutos pra liberar.<br>Dúvidas: contato@mamei.com.br</div></div>';
 }
 function trialNudge(){
   var st=billState(); if(st.s!=="trial"||st.left>2) return '';
   return '<button class="card press" data-a="tab" data-v="familia" style="flex-direction:row;align-items:center;gap:10px;padding:12px 14px;text-align:left">'
-    +'<span style="font-size:20px">🌙</span><span class="cap" style="flex:1;font-weight:700;line-height:1.4">'+(st.left===1?"Último dia do teste grátis":"Faltam 2 dias do teste grátis")+'. Toque pra garantir o Mamei por 1 ano.</span></button>';
+    +'<span style="font-size:20px">🌙</span><span class="cap" style="flex:1;font-weight:700;line-height:1.4">'+(st.left===1?"Último dia do teste grátis":"Faltam 2 dias do teste grátis")+'. Toque pra assinar o Mamei.</span></button>';
 }
 function billCard(){
   var st=billState();
   if(st.s==="trial") return '<div class="card" style="gap:10px"><div class="between"><div class="card-t">Teste grátis</div><div class="cap" style="font-weight:800">'+(st.left===1?"último dia":"faltam "+st.left+" dias")+'</div></div>'
-    +'<div class="cap" style="font-weight:600;line-height:1.5">Depois: '+PRICE_PARC+' ou '+PRICE_VISTA+' à vista, por 1 ano.</div>'
-    +(S.bill&&S.bill.checkout&&S.bill.checkout.vista? '<a class="btn min" href="'+esc(S.bill.checkout.parcelado||S.bill.checkout.vista)+'" style="text-decoration:none;text-align:center">Assinar agora</a>':'')+'</div>';
+    +'<div class="cap" style="font-weight:600;line-height:1.5">'+(MP_PUBLIC_KEY? 'Depois: '+PRICE_MES+' no cartão (cancele quando quiser) ou '+PRICE_VISTA+' à vista por 1 ano.' : 'Depois: '+PRICE_PARC+' ou '+PRICE_VISTA+' à vista, por 1 ano.')+'</div>'
+    +(MP_PUBLIC_KEY? '<button class="btn min" data-a="checkout">Assinar agora</button>'
+      : S.bill&&S.bill.checkout&&S.bill.checkout.vista? '<a class="btn min" href="'+esc(S.bill.checkout.parcelado||S.bill.checkout.vista)+'" style="text-decoration:none;text-align:center">Assinar agora</a>':'')+'</div>';
+  if(st.s==="pago" && st.mensal){ var b=S.bill||{}, on=b.subStatus==="authorized";
+    return '<div class="card" style="gap:8px"><div class="between"><div class="card-t">Assinatura mensal 💜</div><div class="cap" style="font-weight:800">'+PRICE_MES+'</div></div>'
+      +'<div class="cap" style="font-weight:600;line-height:1.5">'+(on? (b.subCharges? 'Próxima cobrança em ' : 'Teste grátis até a 1ª cobrança, em ')+fmtDate(b.subNext||st.until) : 'Cancelada. O Mamei fica liberado até '+fmtDate(st.until)+'.')+'</div>'
+      +(on? '<button class="btn gray" data-a="subCancel">Cancelar assinatura</button>' : (MP_PUBLIC_KEY? '<button class="btn min" data-a="checkout">Assinar de novo</button>' : ''))+'</div>'; }
   if(st.s==="pago") return '<div class="card" style="gap:4px"><div class="card-t">Mamei assinado 💜</div><div class="cap" style="font-weight:600">'+(st.pending? "Pagamento recebido, confirmando…" : "Válido até "+fmtDate(st.until))+'</div></div>';
   return '';
 }
@@ -2122,7 +2300,7 @@ function renderOb(){
     +'<div class="lbl" style="font-size:14px">Data de nascimento</div><input class="inp" type="date" id="ob_birth" value="'+esc(OB.birth)+'" style="font-size:17px;padding:14px 18px;border-radius:20px">'
     +'<div class="lbl" style="font-size:14px">É menina ou menino?</div>'+chips([["f","Menina"],["m","Menino"]], OB.sex, "obSex", "fill")
     +'<p style="font-size:13.5px">Com a data, o app calcula a janela de sono, os marcos e as vacinas pela idade.</p>';
-  if(s===2) body='<h2>Tudo com um toque</h2>'+[["🤱","pea","Um toque registra o horário","Mamada, sono e fralda sem digitar nada."],["👨‍👩‍👧","lav","Quem cuida vê o mesmo diário","Convide o pai, a avó, a babá."],["📈","min","Resumo pronto para o pediatra","Médias e curvas da OMS em um toque."]]
+  if(s===2) body='<h2>Tudo com um toque</h2>'+[["🤱","pea","Um toque registra o horário","Mamada, sono e fralda sem digitar nada."],["👨‍👩‍👧","lav","Quem cuida vê o mesmo diário","Convide o pai, a avó, a babá."],["📈","min","Resumo pronto para o pediatra","Médias e curvas de crescimento em um toque."]]
     .map(function(f){ return '<div class="feat"><span class="sq c-'+f[1]+'">'+f[0]+'</span><div><b>'+f[2]+'</b><span>'+f[3]+'</span></div></div>'; }).join("");
   byId("ob").innerHTML='<div class="ob-in"><div class="between"><div class="ob-dots">'+[0,1,2].map(function(i){ return '<i class="'+(i===s?"on":"")+'"></i>'; }).join("")+'</div><button class="link" data-a="obSkip" style="color:var(--ink2);font-size:14px">Pular</button></div>'
     +'<div class="ob-body">'+body+'</div><button class="btn" data-a="obNext" style="font-size:17px;padding:17px;border-radius:20px">'+(s===2?"Começar":"Próximo")+'</button></div>';

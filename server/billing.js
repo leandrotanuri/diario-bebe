@@ -9,6 +9,9 @@
  * 2. Busca os pagamentos aprovados dos últimos dias e marca a família como paga
  *    por 1 ano (plan: "pago", paidUntil).
  *
+ * 3. Assinaturas mensais (functions/subs.js): confere cada uma no MP, caso
+ *    algum aviso do webhook tenha se perdido.
+ *
  * 0. Famílias que já usavam o app antes da assinatura viram "fundador" (grátis).
  *
  * Segredos (env): FIREBASE_SERVICE_ACCOUNT (JSON), MP_ACCESS_TOKEN.
@@ -18,6 +21,7 @@
  */
 const admin = require("firebase-admin");
 const { sendPurchase } = require("../functions/conversions");
+const subs = require("../functions/subs");
 
 const TOKEN = process.env.MP_ACCESS_TOKEN;
 const SITE = process.env.APP_URL || "https://mamei.com.br/app/";
@@ -118,6 +122,7 @@ async function main() {
       const fid = pay.external_reference;
       const d = fid && byFid.get(fid);
       if (!d) continue;
+      if (!(Number(pay.transaction_amount) >= 129)) continue; // cobrança mensal (R$ 12,90) é tratada no passo 3
       const b = d.data() || {};
       if (b.paymentId === pay.id || b.plan === "vitalicio" || b.plan === "fundador") continue;
       const approved = Date.parse(pay.date_approved || pay.date_created) || Date.now();
@@ -133,6 +138,19 @@ async function main() {
     if (list.length < 100) break;
   }
   console.log(`pagamentos confirmados agora: ${paid}`);
+
+  // 3. assinaturas mensais
+  const mpSub = subs.makeMp(TOKEN); // não chamar de "mp": sombreia a função mp() lá em cima e quebra o passo 2
+  let synced = 0;
+  for (const [fid, d] of byFid) {
+    const b = d.data() || {};
+    if (!b.subId || DRY) continue;
+    // canceladas e já vencidas não mudam mais
+    if (b.subStatus === "cancelled" && !(b.paidUntil > Date.now())) continue;
+    try { console.log("assinatura", fid, await subs.syncSub(db, mpSub, b.subId)); synced++; }
+    catch (e) { console.warn("assinatura", fid, e.message); }
+  }
+  console.log(`assinaturas conferidas: ${synced}`);
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });
