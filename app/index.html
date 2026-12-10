@@ -690,6 +690,7 @@ function localSave(){ try{ localStorage.setItem("bebe.events", JSON.stringify(S.
 var store={
   add:function(ev){
     ev.day=dayKey(ev.ts); if(ev.note==null) ev.note="";
+    if(S.uid && ev.by==null) ev.by=S.uid;
     if(S.mode==="sync"){ var ref=doc(collection(S.db,evPath())); ev.id=ref.id; setDoc(ref, stripId(ev)).catch(writeErr); touchMember(ev);
       S.events.unshift(Object.assign({},ev)); sortDesc(S.events); onData(); return ev.id; }
     ev.id="l"+Date.now()+Math.random().toString(36).slice(2,6);
@@ -962,8 +963,16 @@ function onData(){ render(); if(S.sheet==="sono" && !openSleep()) closeSheet(); 
 function renderTab(){ var fn=PAGES[S.tab]||PAGES.hoje; byId("app").innerHTML=fn(); tick();
   if(S.tab==="dicas" && !WEATHER && !weatherBusy && !weatherTried){ weatherTried=true; loadWeather(); } }
 
+function recorderTag(e){
+  if(S.mode!=="sync" || !e || !e.by) return "";
+  var named=0; for(var k in (S.members||{})){ if(S.members[k] && S.members[k].name) named++; }
+  if(named<2 && e.by===S.uid) return "";
+  var nm = e.by===S.uid ? "você" : ((S.members[e.by] && S.members[e.by].name) || "");
+  if(!nm) return "";
+  return ' · <span style="font-weight:700;opacity:.72">'+esc(nm)+'</span>';
+}
 function eventRow(e,now){ var v=evView(e,now);
-  return '<button class="li" data-a="openEv" data-v="'+esc(v.id)+'"><span class="sq c-'+v.c+'">'+v.e+'</span><span class="b"><span class="t" style="display:block">'+esc(v.title)+'</span><span class="s" style="display:block">'+subHtml(v)+'</span></span>'
+  return '<button class="li" data-a="openEv" data-v="'+esc(v.id)+'"><span class="sq c-'+v.c+'">'+v.e+'</span><span class="b"><span class="t" style="display:block">'+esc(v.title)+'</span><span class="s" style="display:block">'+subHtml(v)+recorderTag(e)+'</span></span>'
     +'<span class="r"><b>'+hm(v.ts)+'</b><small data-ago="'+v.ts+'">'+ago(now-v.ts)+'</small></span></button>'; }
 
 var PAGES={};
@@ -1094,7 +1103,7 @@ function chips(opts,cur,act,cls){ return '<div class="chips'+(cls?" "+cls:"")+'"
 PAGES.crescer=function(){
   var d=ageDays(), html='<h1 class="pg-title">Crescer</h1>';
   ensureMeasures();
-  if(d==null) return '<div class="pg">'+html+'<div class="card"><div class="card-t">Qual a data de nascimento?</div><div class="muted" style="font-weight:600">Com ela o app mostra idade, marcos, vacinas e as curvas da OMS.</div><button class="btn min" data-a="sheet" data-v="bebe">Definir nascimento</button></div></div>';
+  if(d==null) return '<div class="pg">'+html+'<div class="card"><div class="card-t">Qual a data de nascimento?</div><div class="muted" style="font-weight:600">Com ela o app mostra idade, marcos, vacinas e as curvas de crescimento recomendadas pela SBP.</div><button class="btn min" data-a="sheet" data-v="bebe">Definir nascimento</button></div></div>';
   var wk=Math.floor(d/7), rem=d%7, br=msBracket(), done=S.cfg.milestones||{};
   var nextM=br.items.filter(function(m){ return !done[m[0]]; })[0];
   var big= d<91? wk+(wk===1?" semana":" semanas") : ageShort(d);
@@ -1114,7 +1123,7 @@ PAGES.crescer=function(){
   var cnt=br.items.filter(function(m){ return done[m[0]]; }).length;
   html+='<div class="card" style="gap:4px"><div class="between" style="padding-bottom:6px"><div class="card-t">Marcos · '+br.title+'</div><div class="cap" style="font-size:13px;font-weight:800">'+cnt+' de '+br.items.length+'</div></div>'
     +br.items.map(function(m){ var t=done[m[0]]; return '<button class="chk" role="checkbox" aria-checked="'+(!!t)+'" data-a="milestone" data-v="'+m[0]+'"><span class="box">'+(t?ic("check",16):"")+'</span><span class="t">'+esc(m[1])+'</span><span class="w">'+(t? dmy(t) : m[2])+'</span></button>'; }).join("")
-    +'<div class="cap" style="padding-top:6px;font-weight:600">São referências de idade, não prazos. Na dúvida, converse com o pediatra.</div></div>';
+    +'<div class="cap" style="padding-top:6px;font-weight:600">Marcos em linha com a Sociedade Brasileira de Pediatria (SBP) — são referências de idade, não prazos. Na dúvida, converse com o pediatra.</div></div>';
 
   var vd=S.cfg.vaccines||{}, nowT=Date.now();
   var list=VACCINES.map(function(v){ return {id:v[0], name:v[1], m:v[2], when:vacDate(v[2]), done:vd[v[0]]}; });
@@ -1131,7 +1140,7 @@ PAGES.crescer=function(){
 
 function growthCard(d){
   var html='<div class="card" style="padding:16px 14px"><div class="between" style="padding:0 4px"><div class="card-t">Curvas de crescimento</div><button class="pill-btn min" data-a="sheet" data-v="medidas">+ Medida</button></div>';
-  if(!S.cfg.sex){ return html+'<div style="padding:0 4px" class="col"><div class="muted" style="font-weight:600;margin-bottom:10px">As curvas da OMS são diferentes para meninas e meninos.</div>'+chips([["f","Menina"],["m","Menino"]],"","setSex")+'</div></div>'; }
+  if(!S.cfg.sex){ return html+'<div style="padding:0 4px" class="col"><div class="muted" style="font-weight:600;margin-bottom:10px">As curvas de crescimento são diferentes para meninas e meninos.</div>'+chips([["f","Menina"],["m","Menino"]],"","setSex")+'</div></div>'; }
   var mt=S.metric, key={kg:"weight",cm:"height",pc:"head"}[mt];
   html+=seg([["kg","Peso"],["cm","Comprimento"],["pc","Perímetro"]], mt, "metric", "sm");
   var birthT=new Date(S.cfg.birth+"T00:00:00").getTime();
@@ -1160,7 +1169,7 @@ function growthCard(d){
     pct+=" · dia "+Math.round(lp.d); }
   html+='<div class="between" style="padding:0 4px;align-items:baseline"><div style="font-size:28px;font-weight:900">'+latest+'</div><div style="font-size:13px;font-weight:800" class="t-lav">'+pct+'</div></div>'
     +'<div class="chart"><svg viewBox="0 0 '+W+' '+Hh+'" role="img" aria-label="Curva de crescimento">'+svg+'</svg></div>'
-    +'<div class="cap" style="padding:0 4px;font-weight:600">Faixas: percentis 3–97 e 15–85 da OMS para '+(S.cfg.sex==="m"?"meninos":"meninas")+'. Linha tracejada: mediana. '+(mt==="pc"?"":"")+'</div></div>';
+    +'<div class="cap" style="padding:0 4px;font-weight:600">Faixas: percentis 3–97 e 15–85 (padrão OMS, recomendado pela SBP) para '+(S.cfg.sex==="m"?"meninos":"meninas")+'. Linha tracejada: mediana. '+(mt==="pc"?"":"")+'</div></div>';
   return html;
 }
 
@@ -1241,7 +1250,7 @@ PAGES.dicas=function(){
   [DTIPS[s%DTIPS.length], DTIPS[(s+3)%DTIPS.length], DTIPS[(s+5)%DTIPS.length]].forEach(function(t){
     html+='<div class="card" style="flex-direction:row;gap:12px;align-items:flex-start;padding:14px"><span style="font-size:22px">'+t.ic+'</span><span style="font-weight:600;line-height:1.5">'+t.b+'</span></div>';
   });
-  html+='<div class="cap" style="font-weight:600;padding:4px 2px">Orientações gerais — não substituem o pediatra.</div>';
+  html+='<div class="cap" style="font-weight:600;padding:4px 2px">Orientações gerais baseadas na Sociedade Brasileira de Pediatria (SBP) — não substituem o pediatra.</div>';
   return '<div class="pg" style="gap:14px">'+html+'</div>';
 };
 
@@ -1533,7 +1542,7 @@ SHEETS.apagar=function(){
 SHEETS.bebe=function(){
   return '<div class="field"><label for="b_name">Nome</label><input class="inp" id="b_name" maxlength="28" value="'+esc(S.cfg.name||"")+'" placeholder="ex: Helena"></div>'
     +'<div class="field"><label for="b_birth">Data de nascimento</label><input class="inp" type="date" id="b_birth" value="'+(S.cfg.birth||"")+'"></div>'
-    +'<div class="field"><label>Sexo <span style="font-weight:600">(para as curvas da OMS)</span></label>'+chips([["f","Menina"],["m","Menino"]], S.arg.sex!==undefined? S.arg.sex : S.cfg.sex, "bSex", "fill")+'</div>'
+    +'<div class="field"><label>Sexo <span style="font-weight:600">(para as curvas de crescimento)</span></label>'+chips([["f","Menina"],["m","Menino"]], S.arg.sex!==undefined? S.arg.sex : S.cfg.sex, "bSex", "fill")+'</div>'
     +'<button class="btn lav" data-a="saveBaby">Salvar</button>';
 };
 SHEETS.eu=function(){
@@ -2237,7 +2246,7 @@ function renderPaywall(){
   el.innerHTML='<div class="paybox"><div style="font-size:44px">🌙</div>'
     +'<h2>'+(st.renew? (st.mensal? "Sua assinatura do Mamei acabou" : "Seu ano de Mamei acabou") : "Seus 7 dias grátis acabaram")+'</h2>'
     +'<div class="muted" style="font-weight:600;line-height:1.5">Tá tudo guardado: o diário'+(S.cfg.name? " do "+esc(S.cfg.name):"")+', os gráficos e a família. Assine pra continuar registrando.</div>'
-    +'<ul><li>✓ Mamadas, sono e fraldas com um toque</li><li>✓ Família toda no mesmo diário</li><li>✓ Lembretes, gráficos e relatório pro pediatra</li><li>✓ Calma, dicas do dia e curvas da OMS</li></ul>'
+    +'<ul><li>✓ Mamadas, sono e fraldas com um toque</li><li>✓ Família toda no mesmo diário</li><li>✓ Lembretes, gráficos e relatório pro pediatra</li><li>✓ Calma, dicas do dia e curvas de crescimento</li></ul>'
     +payButtons()
     +'<div class="cap" style="font-weight:600;text-align:center;line-height:1.5">Pagamento seguro pelo Mercado Pago. Já pagou? Pode levar alguns minutos pra liberar.<br>Dúvidas: contato@mamei.com.br</div></div>';
 }
@@ -2276,7 +2285,7 @@ function renderOb(){
     +'<div class="lbl" style="font-size:14px">Data de nascimento</div><input class="inp" type="date" id="ob_birth" value="'+esc(OB.birth)+'" style="font-size:17px;padding:14px 18px;border-radius:20px">'
     +'<div class="lbl" style="font-size:14px">É menina ou menino?</div>'+chips([["f","Menina"],["m","Menino"]], OB.sex, "obSex", "fill")
     +'<p style="font-size:13.5px">Com a data, o app calcula a janela de sono, os marcos e as vacinas pela idade.</p>';
-  if(s===2) body='<h2>Tudo com um toque</h2>'+[["🤱","pea","Um toque registra o horário","Mamada, sono e fralda sem digitar nada."],["👨‍👩‍👧","lav","Quem cuida vê o mesmo diário","Convide o pai, a avó, a babá."],["📈","min","Resumo pronto para o pediatra","Médias e curvas da OMS em um toque."]]
+  if(s===2) body='<h2>Tudo com um toque</h2>'+[["🤱","pea","Um toque registra o horário","Mamada, sono e fralda sem digitar nada."],["👨‍👩‍👧","lav","Quem cuida vê o mesmo diário","Convide o pai, a avó, a babá."],["📈","min","Resumo pronto para o pediatra","Médias e curvas de crescimento em um toque."]]
     .map(function(f){ return '<div class="feat"><span class="sq c-'+f[1]+'">'+f[0]+'</span><div><b>'+f[2]+'</b><span>'+f[3]+'</span></div></div>'; }).join("");
   byId("ob").innerHTML='<div class="ob-in"><div class="between"><div class="ob-dots">'+[0,1,2].map(function(i){ return '<i class="'+(i===s?"on":"")+'"></i>'; }).join("")+'</div><button class="link" data-a="obSkip" style="color:var(--ink2);font-size:14px">Pular</button></div>'
     +'<div class="ob-body">'+body+'</div><button class="btn" data-a="obNext" style="font-size:17px;padding:17px;border-radius:20px">'+(s===2?"Começar":"Próximo")+'</button></div>';
