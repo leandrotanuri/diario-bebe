@@ -963,13 +963,16 @@ function onData(){ render(); if(S.sheet==="sono" && !openSleep()) closeSheet(); 
 function renderTab(){ var fn=PAGES[S.tab]||PAGES.hoje; byId("app").innerHTML=fn(); tick();
   if(S.tab==="dicas" && !WEATHER && !weatherBusy && !weatherTried){ weatherTried=true; loadWeather(); } }
 
+var ROLE_LBL={ "mãe":"Mãe","mae":"Mãe","pai":"Pai","avó":"Avó","avo":"Avó","avô":"Avô","babá":"Babá","baba":"Babá" };
+function roleLabel(role,name){ var r=ROLE_LBL[(role||"").toLowerCase()]; return r || name || ""; }
 function recorderTag(e){
   if(S.mode!=="sync" || !e || !e.by) return "";
-  var named=0; for(var k in (S.members||{})){ if(S.members[k] && S.members[k].name) named++; }
-  if(named<2 && e.by===S.uid) return "";
-  var nm = e.by===S.uid ? "você" : ((S.members[e.by] && S.members[e.by].name) || "");
-  if(!nm) return "";
-  return ' · <span style="font-weight:700;opacity:.72">'+esc(nm)+'</span>';
+  var mine=e.by===S.uid, m=S.members[e.by]||{};
+  var role=mine? ME.role : m.role, name=mine? ME.name : m.name;
+  var named=0; for(var k in (S.members||{})){ var x=S.members[k]; if(x && (x.role||x.name)) named++; }
+  if(named<2 && mine) return "";
+  var lbl=roleLabel(role,name); if(!lbl) return "";
+  return ' · <span style="font-weight:700;opacity:.72">'+esc(lbl)+'</span>';
 }
 function eventRow(e,now){ var v=evView(e,now);
   return '<button class="li" data-a="openEv" data-v="'+esc(v.id)+'"><span class="sq c-'+v.c+'">'+v.e+'</span><span class="b"><span class="t" style="display:block">'+esc(v.title)+'</span><span class="s" style="display:block">'+subHtml(v)+recorderTag(e)+'</span></span>'
