@@ -141,6 +141,13 @@
   .link.danger{color:#c0392b; background:transparent; border:0; font-weight:800; font-size:14px}
   .retrocard{display:flex; align-items:center; gap:12px; width:100%; text-align:left; background:linear-gradient(100deg,var(--lav),var(--pea)); border:0; border-radius:16px; padding:14px 16px; color:#2B2633; margin-bottom:12px; font-size:15px; font-weight:800}
   .retrocard .cap{color:#2B2633; opacity:.8}
+  .momSum{display:flex; gap:11px; align-items:center; background:var(--card); border:1px solid var(--line); border-left:4px solid var(--lavInk); border-radius:14px; padding:11px 14px; margin-bottom:12px}
+  .momSum .msum-ic{font-size:22px; line-height:1}
+  .momSum .msum-tx{display:flex; flex-direction:column; gap:2px; min-width:0}
+  .momSum .msum-tx b{font-size:13.5px; font-weight:800}
+  .momSum .msum-line{font-size:12.5px; font-weight:700; color:var(--ink2)}
+  .momSum .msum-line b{font-weight:800; color:var(--ink)}
+  .momSum .msum-miles{font-size:12px; font-weight:700; color:var(--ink2); opacity:.9; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
   .retro{position:fixed; inset:0; z-index:60; background:var(--bg); overflow-y:auto; -webkit-overflow-scrolling:touch}
   .retro-bar{position:sticky; top:0; display:flex; align-items:center; gap:10px; padding:10px 14px; background:var(--bg); border-bottom:1px solid var(--line); z-index:2}
   .retro-nav{flex:1; display:flex; align-items:center; justify-content:center; gap:16px; font-size:17px; font-weight:900}
@@ -1803,6 +1810,26 @@ function momCard(m){
     +(m.text? '<div class="mtext">'+esc(m.text)+'</div>' : '')
     +'<div class="mmeta">'+esc(fmtDate(m.ts))+(by? ' · '+esc(by) : '')+'</div></div></button>';
 }
+// resumo do mês: aparece sob o cabeçalho do mês no feed (lembranças, fotos, marcos)
+function momMonthSummary(ts){
+  var d=new Date(ts), y=d.getFullYear(), mo=d.getMonth();
+  var mems=(S.memories||[]).filter(function(x){ var xd=new Date(x.ts); return xd.getFullYear()===y && xd.getMonth()===mo; });
+  var miles=[], msDone=(S.cfg&&S.cfg.milestones)||{};
+  for(var id in msDone){ var t=msDone[id]; if(t && MILE_LBL[id]){ var td=new Date(t); if(td.getFullYear()===y && td.getMonth()===mo) miles.push(MILE_LBL[id]); } }
+  if(mems.length<2 && !miles.length) return "";
+  var photos=mems.filter(function(x){ return x.photo; }).length;
+  var fc={}, topF="", topN=0;
+  mems.forEach(function(x){ if(x.feel && FEELS[x.feel]){ fc[x.feel]=(fc[x.feel]||0)+1; if(fc[x.feel]>topN){ topN=fc[x.feel]; topF=x.feel; } } });
+  var parts=[]; parts.push('<b>'+mems.length+'</b> '+(mems.length===1?'lembrança':'lembranças'));
+  if(photos) parts.push('<b>'+photos+'</b> com foto');
+  if(miles.length) parts.push('<b>'+miles.length+'</b> '+(miles.length===1?'marco novo':'marcos novos'));
+  var ic=(topN>=2 && FEELS[topF])? FEELS[topF][0] : '🗓️';
+  var h='<div class="momSum"><span class="msum-ic">'+ic+'</span><div class="msum-tx">'
+    +'<b>'+esc(MESES_L[mo])+' em resumo</b>'
+    +'<span class="msum-line">'+parts.join(' · ')+'</span>';
+  if(miles.length) h+='<span class="msum-miles">🌟 '+miles.slice(0,3).map(esc).join(' • ')+(miles.length>3?' …':'')+'</span>';
+  return h+'</div></div>';
+}
 PAGES.momentos=function(){
   var html='<div class="between"><h1 class="pg-title">Momentos</h1></div>';
   var safeHid=false; try{ safeHid=localStorage.getItem("mamei.momSafe")==="1"; }catch(e){}
@@ -1813,7 +1840,7 @@ PAGES.momentos=function(){
   var list=S.memories||[];
   if(!list.length){ html+='<div class="momempty"><div style="font-size:40px">📸</div><div style="font-weight:800">Sua caixinha de lembranças</div><div class="cap" style="font-weight:600;line-height:1.5;max-width:300px">Guarde os momentos que você não quer esquecer: a primeira gargalhada, a careta engraçada, o dia marcante. Com foto e a historinha.</div></div>'; return html; }
   var lastM="";
-  list.forEach(function(m){ var mk=momMonthKey(m.ts); if(mk!==lastM){ lastM=mk; html+='<div class="momMonth">'+esc(momMonthLabel(m.ts))+'</div>'; } html+=momCard(m); });
+  list.forEach(function(m){ var mk=momMonthKey(m.ts); if(mk!==lastM){ lastM=mk; html+='<div class="momMonth">'+esc(momMonthLabel(m.ts))+'</div>'+momMonthSummary(m.ts); } html+=momCard(m); });
   return html;
 };
 SHEETS.momento=function(){
