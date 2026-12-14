@@ -119,6 +119,26 @@
   .tabbar span.l{font-size:11px; font-weight:800}
   .tabbar button[aria-current="page"]{color:var(--lavInk)}
   .tabbar button[aria-current="page"] .pill{background:var(--lav)}
+  .tabbar span.l{font-size:10px; letter-spacing:-.2px}
+  .momnew{margin:2px 0 14px}
+  .msafe{display:flex; gap:10px; align-items:flex-start; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:12px; font-size:13px; font-weight:600; line-height:1.45}
+  .msafe .ic{font-size:18px}
+  .msafe .xmini{margin-left:auto; background:transparent; border:0; color:var(--ink2); font-size:15px; font-weight:800; padding:2px 4px}
+  .momMonth{font-size:13px; font-weight:800; color:var(--ink2); text-transform:capitalize; margin:14px 2px 8px}
+  .mpost{display:block; width:100%; text-align:left; background:var(--card); border:1px solid var(--line); border-radius:16px; overflow:hidden; padding:0; margin-bottom:12px; color:inherit}
+  .mphoto{width:100%; background:var(--line); overflow:hidden; max-height:62vh}
+  .mphoto img{width:100%; height:100%; object-fit:cover; display:block}
+  .mbody{padding:12px 14px; display:flex; flex-direction:column; gap:6px}
+  .mfeel{font-size:13px; font-weight:800; color:var(--lavInk)}
+  .mtext{font-size:14.5px; font-weight:600; line-height:1.5; white-space:pre-wrap; word-break:break-word}
+  .mtext.big{font-size:16px}
+  .mmeta{font-size:12px; font-weight:700; color:var(--ink2)}
+  .momempty{display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center; padding:30px 10px}
+  .momdrop{display:flex; flex-direction:column; align-items:center; gap:4px; width:100%; padding:26px; border:2px dashed var(--line); border-radius:16px; background:transparent; color:var(--ink)}
+  .mphoto.edit{position:relative; border-radius:14px; max-height:50vh}
+  .mphoto.big{border-radius:14px; max-height:64vh}
+  .xmini.onimg{position:absolute; top:8px; right:8px; background:rgba(0,0,0,.55); color:#fff; border:0; border-radius:99px; width:30px; height:30px; font-size:15px; font-weight:800}
+  .link.danger{color:#c0392b; background:transparent; border:0; font-weight:800; font-size:14px}
 
   /* ---------- Hoje ---------- */
   .hello{display:flex; justify-content:space-between; align-items:flex-end; gap:12px}
@@ -486,6 +506,7 @@ import {
   collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, deleteField,
   query, orderBy, limit, where, getDocs, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { getStorage, ref as sref, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-storage.js";
 import { firebaseConfig } from "./firebase-config.js";
 
 (function(){
@@ -536,6 +557,7 @@ function ic(n,sz){ sz=sz||22; var p='';
     case "pause": p='<rect x="6.5" y="5" width="4" height="14" rx="1.5" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1.5" fill="currentColor" stroke="none"/>'; break;
     case "check": p='<path d="M5 12.5l4.5 4.5L19 7.5" stroke-width="3"/>'; break;
     case "share": p='<path d="M12 4v11M7.5 8.5L12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>'; break;
+    case "momentos": p='<rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="8.5" cy="10" r="1.6"/><path d="M3 17l4.5-4 3.5 3 3.5-3.5L21 16"/>'; break;
   }
   return '<svg width="'+sz+'" height="'+sz+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
 }
@@ -752,7 +774,10 @@ function startSync(db){
     S.events=arr; onData();
   }, function(err){ console.warn("snapshot",err); });
   onSnapshot(collection(db,"families/"+FID+"/members"), function(qs){
-    var m={}; qs.forEach(function(dc){ m[dc.id]=dc.data()||{}; }); S.members=m; if(S.tab==="familia"||S.tab==="hoje") renderTab();
+    var m={}; qs.forEach(function(dc){ m[dc.id]=dc.data()||{}; }); S.members=m; if(S.tab==="familia"||S.tab==="hoje"||S.tab==="momentos") renderTab();
+  }, function(){});
+  onSnapshot(query(collection(db,"families/"+FID+"/memories"), orderBy("ts","desc"), limit(500)), function(qs){
+    var a=[]; qs.forEach(function(dc){ var o=dc.data()||{}; o.id=dc.id; a.push(o); }); S.memories=a; if(S.tab==="momentos") renderTab();
   }, function(){});
   heartbeat(); setInterval(heartbeat, 120000);
   watchBilling(db);
@@ -954,7 +979,7 @@ function liveOpen(){ return S.sheet==="sono"? openSleep() : S.sheet==="feed" && 
 /* =====================================================================
    Páginas
    ===================================================================== */
-var TABS=[["hoje","Hoje"],["diario","Diário"],["crescer","Crescer"],["calma","Calma"],["dicas","Dicas"],["familia","Família"]];
+var TABS=[["hoje","Hoje"],["diario","Diário"],["crescer","Crescer"],["momentos","Momentos"],["calma","Calma"],["dicas","Dicas"],["familia","Família"]];
 function renderTabbar(){
   byId("tabbar").innerHTML=TABS.map(function(t){ return '<button data-a="tab" data-v="'+t[0]+'"'+(S.tab===t[0]?' aria-current="page"':'')+'><span class="pill">'+ic(t[0],20)+'</span><span class="l">'+t[1]+'</span></button>'; }).join("");
 }
@@ -1312,7 +1337,8 @@ function remRow(k,e,c,label,sub){ return '<div class="rem"><span class="sq c-'+c
    ===================================================================== */
 var LIVE_SHEETS={feed:1, sono:1, resumo:1};
 var TITLES={feed:"Mamada", sono:"Sono", fralda:"Troca de fralda", nota:"Anotar", tummy:"Tummy time", medidas:"Peso e medidas", resumo:"Resumo para o pediatra",
-  evento:"Registro", convite:"Convidar para o diário", apagar:"Apagar histórico?", bebe:"Bebê", eu:"Quem é você?", ios:"Adicionar à Tela de Início", musicas:"Músicas", entrar:"Entrar em um diário"};
+  evento:"Registro", convite:"Convidar para o diário", apagar:"Apagar histórico?", bebe:"Bebê", eu:"Quem é você?", ios:"Adicionar à Tela de Início", musicas:"Músicas", entrar:"Entrar em um diário",
+  momento:"Nova lembrança", verMomento:"Lembrança"};
 function openSheet(name,arg){ S.sheet=name; S.arg=arg||{}; byId("sheetWrap").hidden=false; document.body.classList.add("lock"); renderSheet(); }
 function closeSheet(){ S.sheet=null; byId("sheetWrap").hidden=true; document.body.classList.remove("lock"); }
 function renderSheet(){
@@ -1703,6 +1729,121 @@ var A={
   printReport:function(){ openReport(S.arg.report); }
 };
 function pressIn(act,v){ document.querySelectorAll('[data-a="'+act+'"]').forEach(function(b){ b.setAttribute("aria-pressed", String(b.getAttribute("data-v"))===String(v)); }); }
+/* =====================================================================
+   Momentos — caixinha de lembranças (feed com foto + história)
+   Coleção própria families/{fid}/memories (nunca entra no limite do diário).
+   Fotos no Firebase Storage families/{fid}/memories/<id>.jpg.
+   ===================================================================== */
+var _stg=null; function storage(){ return _stg || (_stg=getStorage()); }
+function memPath(){ return "families/"+FID+"/memories"; }
+var FEELS={ fofura:["🥰","Fofura"], engracado:["😂","Engraçado"], primeira:["🌟","Primeira vez"], inusitado:["😲","Inusitado"], emocao:["🥹","Emocionante"] };
+var MESES_L=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+function momMonthKey(ts){ var d=new Date(ts); return d.getFullYear()+"-"+d.getMonth(); }
+function momMonthLabel(ts){ var d=new Date(ts); return MESES_L[d.getMonth()]+" de "+d.getFullYear(); }
+function momBy(m){ if(S.mode!=="sync"||!m.by) return ""; var mine=m.by===S.uid, mem=S.members[m.by]||{};
+  var lbl=roleLabel(mine?ME.role:mem.role, mine?ME.name:mem.name); return lbl? "por "+lbl : ""; }
+// reduz a imagem no próprio aparelho antes de subir (economiza dados e storage)
+function resizePhoto(file,max,q){ return new Promise(function(ok,fail){
+  var url=URL.createObjectURL(file), img=new Image();
+  img.onload=function(){ URL.revokeObjectURL(url);
+    var w=img.width, h=img.height, s=Math.min(1, max/Math.max(w,h));
+    var cw=Math.max(1,Math.round(w*s)), ch=Math.max(1,Math.round(h*s));
+    var c=document.createElement("canvas"); c.width=cw; c.height=ch;
+    c.getContext("2d").drawImage(img,0,0,cw,ch);
+    c.toBlob(function(b){ ok({ blob:b||file, w:cw, h:ch }); }, "image/jpeg", q||0.85);
+  };
+  img.onerror=function(){ URL.revokeObjectURL(url); fail(new Error("img")); };
+  img.src=url;
+}); }
+function momGrabText(){ var t=byId("momText"); if(t && S.mom) S.mom.text=t.value; }
+function momFileChosen(input){
+  var f=input.files && input.files[0]; input.value="";
+  if(!f || !S.mom) return;
+  momGrabText();
+  resizePhoto(f,1600,0.85).then(function(r){
+    try{ if(S.mom.preview) URL.revokeObjectURL(S.mom.preview); }catch(e){}
+    S.mom.file=r; S.mom.preview=URL.createObjectURL(r.blob); renderSheet();
+  }).catch(function(){ toast("Não consegui ler essa imagem. Tenta outra."); });
+}
+function momCard(m){
+  var by=momBy(m), feel=FEELS[m.feel];
+  return '<button class="mpost" data-a="verMomento" data-v="'+esc(m.id)+'">'
+    +(m.photo? '<div class="mphoto"'+(m.w&&m.h? ' style="aspect-ratio:'+m.w+'/'+m.h+'"' : '')+'><img src="'+esc(m.photo)+'" loading="lazy" alt=""></div>' : '')
+    +'<div class="mbody">'
+    +(feel? '<span class="mfeel">'+feel[0]+' '+feel[1]+'</span>' : '')
+    +(m.text? '<div class="mtext">'+esc(m.text)+'</div>' : '')
+    +'<div class="mmeta">'+esc(fmtDate(m.ts))+(by? ' · '+esc(by) : '')+'</div></div></button>';
+}
+PAGES.momentos=function(){
+  var html='<div class="between"><h1 class="pg-title">Momentos</h1></div>';
+  var safeHid=false; try{ safeHid=localStorage.getItem("mamei.momSafe")==="1"; }catch(e){}
+  if(!safeHid) html+='<div class="msafe"><span class="ic">🔒</span><div><b>Suas fotos ficam privadas.</b> Só quem você convida pro diário (pelo link) consegue ver — não aparecem em busca nem pra mais ninguém.</div><button class="xmini" data-a="momSafeClose" aria-label="Entendi">✕</button></div>';
+  html+='<button class="btn min momnew" data-a="novoMomento">＋ Nova lembrança</button>';
+  if(S.mode!=="sync"){ html+='<div class="cap" style="font-weight:600;text-align:center;padding:16px 4px;line-height:1.5">Pra guardar lembranças com foto, o diário precisa estar sincronizado (é o normal do app).</div>'; return html; }
+  var list=S.memories||[];
+  if(!list.length){ html+='<div class="momempty"><div style="font-size:40px">📸</div><div style="font-weight:800">Sua caixinha de lembranças</div><div class="cap" style="font-weight:600;line-height:1.5;max-width:300px">Guarde os momentos que você não quer esquecer: a primeira gargalhada, a careta engraçada, o dia marcante. Com foto e a historinha.</div></div>'; return html; }
+  var lastM="";
+  list.forEach(function(m){ var mk=momMonthKey(m.ts); if(mk!==lastM){ lastM=mk; html+='<div class="momMonth">'+esc(momMonthLabel(m.ts))+'</div>'; } html+=momCard(m); });
+  return html;
+};
+SHEETS.momento=function(){
+  S.mom=S.mom||{ file:null, preview:null, text:"", feel:"", busy:false };
+  var m=S.mom, feelChips=Object.keys(FEELS).map(function(k){ return [k, FEELS[k][0]+" "+FEELS[k][1]]; });
+  return '<div class="col" style="gap:14px">'
+    +'<input type="file" accept="image/*" id="momPhoto" style="display:none">'
+    +(m.preview? '<div class="mphoto edit"><img src="'+m.preview+'" alt=""><button class="xmini onimg" data-a="momClearPhoto" aria-label="Remover foto">✕</button></div>'
+       : '<button class="momdrop" data-a="momPick"><span style="font-size:30px">📷</span><b>Adicionar foto</b><span class="cap" style="font-weight:600">toque pra escolher ou tirar</span></button>')
+    +'<textarea class="inp" id="momText" placeholder="Conta a história desse momento… (ex.: hoje deu a primeira gargalhada gostosa!)" maxlength="1000" style="min-height:92px">'+esc(m.text||"")+'</textarea>'
+    +'<div class="col" style="gap:6px"><div class="lbl">Sentimento (opcional)</div>'+chips(feelChips, m.feel, "momFeel", "fill")+'</div>'
+    +'<button class="btn min" data-a="saveMomento"'+(m.busy?' disabled':'')+'>'+(m.busy? "Guardando…" : "Guardar lembrança 💜")+'</button></div>';
+};
+SHEETS.verMomento=function(){
+  var m=(S.memories||[]).filter(function(x){ return x.id===S.arg.id; })[0]; if(!m) return null;
+  var by=momBy(m), feel=FEELS[m.feel];
+  return '<div class="col" style="gap:12px">'
+    +(m.photo? '<div class="mphoto big"><img src="'+esc(m.photo)+'" alt=""></div>' : '')
+    +(feel? '<span class="mfeel">'+feel[0]+' '+feel[1]+'</span>' : '')
+    +(m.text? '<div class="mtext big">'+esc(m.text)+'</div>' : '')
+    +'<div class="mmeta">'+esc(fmtDate(m.ts))+(by? ' · '+esc(by) : '')+'</div>'
+    +'<button class="link danger" data-a="apagarMomento" data-v="'+esc(m.id)+'" style="align-self:center;margin-top:4px">Apagar lembrança</button></div>';
+};
+A.novoMomento=function(){ S.mom={ file:null, preview:null, text:"", feel:"", busy:false }; openSheet("momento"); };
+A.momPick=function(){ var i=byId("momPhoto"); if(i) i.click(); };
+A.momFeel=function(v){ if(!S.mom) return; momGrabText(); S.mom.feel= S.mom.feel===v? "" : v; renderSheet(); };
+A.momClearPhoto=function(){ if(!S.mom) return; momGrabText(); try{ if(S.mom.preview) URL.revokeObjectURL(S.mom.preview); }catch(e){} S.mom.file=null; S.mom.preview=null; renderSheet(); };
+A.momSafeClose=function(){ try{ localStorage.setItem("mamei.momSafe","1"); }catch(e){} renderTab(); };
+A.verMomento=function(v){ openSheet("verMomento",{ id:v }); };
+A.saveMomento=function(){
+  if(S.mode!=="sync"){ toast("O diário precisa estar sincronizado."); return; }
+  if(!S.mom || S.mom.busy) return;
+  momGrabText(); var text=(S.mom.text||"").trim();
+  if(!S.mom.file && !text){ toast("Escreva algo ou adicione uma foto."); return; }
+  S.mom.busy=true; renderSheet();
+  var save=function(photo,path,w,h){
+    var mm={ ts:Date.now(), text:text, feel:S.mom.feel||"", by:S.uid||null };
+    if(photo){ mm.photo=photo; mm.path=path; if(w) mm.w=w; if(h) mm.h=h; }
+    var rf=doc(collection(S.db, memPath())); mm.id=rf.id;
+    setDoc(rf, stripId(mm)).then(function(){
+      try{ if(S.mom.preview) URL.revokeObjectURL(S.mom.preview); }catch(e){}
+      S.mom={ file:null, preview:null, text:"", feel:"", busy:false };
+      closeSheet(); toast("Lembrança guardada 💜");
+    }).catch(function(e){ console.warn("mem",e); if(S.mom) S.mom.busy=false; toast("Não deu pra guardar. Tenta de novo?"); renderSheet(); });
+  };
+  if(!S.mom.file) return save(null);
+  var pid=(crypto.randomUUID? crypto.randomUUID() : String(Date.now())+Math.random().toString(36).slice(2));
+  var path=memPath()+"/"+pid+".jpg", r=sref(storage(), path);
+  uploadBytes(r, S.mom.file.blob, { contentType:"image/jpeg" }).then(function(){ return getDownloadURL(r); })
+    .then(function(url){ save(url, path, S.mom.file.w, S.mom.file.h); })
+    .catch(function(e){ console.warn("upload",e); if(S.mom) S.mom.busy=false; toast("A foto não subiu. Confere a internet e tenta de novo."); renderSheet(); });
+};
+A.apagarMomento=function(v){
+  if(!window.confirm("Apagar essa lembrança? Não dá pra desfazer.")) return;
+  var m=(S.memories||[]).filter(function(x){ return x.id===v; })[0];
+  deleteDoc(doc(S.db, memPath()+"/"+v)).catch(function(e){ console.warn(e); });
+  if(m && m.path){ try{ deleteObject(sref(storage(), m.path)).catch(function(){}); }catch(e){} }
+  closeSheet(); toast("Lembrança apagada");
+};
+
 document.addEventListener("click", function(ev){
   var el=ev.target.closest("[data-a]"); if(!el || el.disabled) return;
   var fn=A[el.getAttribute("data-a")]; if(!fn) return;
@@ -1713,6 +1854,7 @@ document.addEventListener("input", function(ev){
   if(ev.target.id==="ev_ts" || ev.target.id==="ev_end" || ev.target.id==="st_in"){ var d=ev.target.value.replace(/\D/g,"").slice(0,4); ev.target.value= d.length>=3? d.slice(0,2)+":"+d.slice(2) : d; }
 });
 document.addEventListener("change", function(ev){
+  if(ev.target.id==="momPhoto"){ momFileChosen(ev.target); return; }
   if(ev.target.id!=="st_in") return; var e=liveOpen(); if(!e) return;
   var t=parseT(ev.target.value, Date.now()); if(t==null){ toast("Horário inválido. Use hh:mm"); ev.target.value=hm(e.ts); return; }
   shiftStart(e,t);
