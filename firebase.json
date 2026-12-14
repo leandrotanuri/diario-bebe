@@ -1,3 +1,4 @@
 {
-  "functions": [{ "source": "functions", "codebase": "default" }]
+  "functions": [{ "source": "functions", "codebase": "default" }],
+  "storage": { "rules": "storage.rules" }
 }

@@ -1,0 +1,31 @@
+rules_version = '2';
+
+// Regras de segurança do Firebase Storage do Mamei.
+// Backup versionado das regras publicadas no console (14/12/2026).
+// IMPORTANTE: versionar aqui NÃO publica. Só vai pro ar com
+//   firebase deploy --only storage
+// Antes de publicar, confira se batem com o painel (Storage > Rules).
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Lembranças da caixinha (aba Momentos): families/{fid}/memories/<uuid>.jpg
+    match /families/{fid}/memories/{file} {
+      // Ver foto: só quem está autenticado (anônimo do app conta).
+      allow read: if request.auth != null;
+
+      // Subir/atualizar: autenticado, só imagem, até 8 MB.
+      allow create, update: if request.auth != null
+        && request.resource.size < 8 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+
+      // Apagar lembrança: autenticado.
+      allow delete: if request.auth != null;
+    }
+
+    // Qualquer outro caminho fica bloqueado por padrão.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
