@@ -120,6 +120,32 @@
   .tabbar button[aria-current="page"]{color:var(--lavInk)}
   .tabbar button[aria-current="page"] .pill{background:var(--lav)}
   .tabbar span.l{font-size:10px; letter-spacing:-.2px}
+  .tabbar button{min-width:0} .tabbar .pill{width:40px}
+  @media (max-width:400px){ .tabbar{width:calc(100% - 14px); padding:0 2px} .tabbar span.l{font-size:9px; letter-spacing:-.4px; white-space:nowrap} .tabbar .pill{width:34px} }
+  /* ---------- atividades ---------- */
+  .atv-m{display:flex; gap:6px; overflow-x:auto; padding:2px 2px 6px; margin:0 -2px; scrollbar-width:none}
+  .atv-m::-webkit-scrollbar{display:none}
+  .atv-m .chip{flex:none; padding:8px 12px}
+  .atv-m .chip.now{box-shadow:inset 0 0 0 2px var(--lavInk)}
+  .atv-hero{background:linear-gradient(120deg,var(--min),var(--lav)); border-radius:22px; padding:18px; display:flex; flex-direction:column; gap:10px; color:#2B2633}
+  .atv-hero .k{font-size:12px; font-weight:900; letter-spacing:.6px; text-transform:uppercase; opacity:.7}
+  .atv-hero .h{display:flex; gap:12px; align-items:center}
+  .atv-hero .e{font-size:38px; line-height:1}
+  .atv-hero .t{font-size:19px; font-weight:900; line-height:1.2}
+  .atv-hero .x{font-size:14.5px; font-weight:600; line-height:1.5}
+  .atv-hero .btn{background:#2B2633; color:#fff}
+  .atv-hero .btn.ok{background:rgba(255,255,255,.65); color:#1F634A}
+  .atv{display:flex; flex-direction:column; background:var(--card); border:1px solid var(--line); border-radius:18px; overflow:hidden}
+  .atv .hd{display:flex; gap:12px; align-items:center; padding:12px 14px; border:0; background:none; text-align:left; width:100%; color:var(--ink)}
+  .atv .hd .b{flex:1; min-width:0; display:flex; flex-direction:column; gap:3px}
+  .atv .hd .t{font-size:15px; font-weight:800; line-height:1.25}
+  .atv .hd .s{font-size:12px; font-weight:800; color:var(--ink2)}
+  .atv .ok{font-size:12px; font-weight:900; color:var(--minInk); flex:none}
+  .atv .bd{padding:0 14px 14px; display:flex; flex-direction:column; gap:10px; font-size:14.5px; font-weight:600; line-height:1.5}
+  .atv .bd .why{font-size:13px; color:var(--ink2)}
+  .atv-area{display:inline-block; font-size:11px; font-weight:900; padding:2px 8px; border-radius:99px; margin-right:6px}
+  .atv-bar{height:8px; border-radius:99px; background:var(--card2); overflow:hidden}
+  .atv-bar i{display:block; height:100%; background:var(--minInk); border-radius:99px}
   .momnew{margin:2px 0 14px}
   .msafe{display:flex; gap:10px; align-items:flex-start; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:12px; font-size:13px; font-weight:600; line-height:1.45}
   .msafe .ic{font-size:18px}
@@ -593,6 +619,7 @@ function ic(n,sz){ sz=sz||22; var p='';
     case "pause": p='<rect x="6.5" y="5" width="4" height="14" rx="1.5" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1.5" fill="currentColor" stroke="none"/>'; break;
     case "check": p='<path d="M5 12.5l4.5 4.5L19 7.5" stroke-width="3"/>'; break;
     case "share": p='<path d="M12 4v11M7.5 8.5L12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>'; break;
+    case "brincar": p='<rect x="3.5" y="13" width="7.5" height="7.5" rx="1.8"/><rect x="13" y="13" width="7.5" height="7.5" rx="1.8"/><rect x="8.25" y="3.5" width="7.5" height="7.5" rx="1.8"/>'; break;
     case "momentos": p='<rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="8.5" cy="10" r="1.6"/><path d="M3 17l4.5-4 3.5 3 3.5-3.5L21 16"/>'; break;
   }
   return '<svg width="'+sz+'" height="'+sz+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
@@ -717,7 +744,7 @@ var S={
   tab: lsGet("mamei.tab","hoje"), sheet:null, arg:{},
   mode:"loading", db:null, uid:null,
   events:[], hist:{}, histFrom:Infinity, measures:null,
-  cfg:{ name:"", birth:null, sex:null, stock:0, milestones:{}, vaccines:{}, sideRule:"mesmo" },
+  cfg:{ name:"", birth:null, sex:null, stock:0, milestones:{}, vaccines:{}, activities:{}, sideRule:"mesmo" },
   members:{},
   diarioView:"lista", dayIdx:0, metric:"kg", range:"7", allVac:false,
   bottle:{ml:90, milk:"materno", desc:true}, pump:{ml:110}, diaper:{kind:"xixi", color:null}, agoMin:0,
@@ -802,7 +829,7 @@ function startSync(db){
   try{ if((REM.feed||REM.nap) && ("Notification" in window) && Notification.permission==="granted") enablePush(); }catch(e){}
   onSnapshot(cfgRef(), function(snap){
     var d=snap.exists()?snap.data():{};
-    S.cfg={ name:d.name||"", birth:d.birth||null, sex:d.sex||null, stock:d.stock||0, milestones:d.milestones||{}, vaccines:d.vaccines||{}, sideRule:d.sideRule||"mesmo" };
+    S.cfg={ name:d.name||"", birth:d.birth||null, sex:d.sex||null, stock:d.stock||0, milestones:d.milestones||{}, vaccines:d.vaccines||{}, activities:d.activities||{}, sideRule:d.sideRule||"mesmo" };
     render(); maybeOnboarding();
   }, function(){});
   onSnapshot(query(collection(db,evPath()), orderBy("ts","desc"), limit(500)), function(qs){
@@ -1015,14 +1042,15 @@ function liveOpen(){ return S.sheet==="sono"? openSleep() : S.sheet==="feed" && 
 /* =====================================================================
    Páginas
    ===================================================================== */
-var TABS=[["hoje","Hoje"],["diario","Diário"],["crescer","Crescer"],["momentos","Momentos"],["calma","Calma"],["dicas","Dicas"],["familia","Família"]];
+var TABS=[["hoje","Hoje"],["diario","Diário"],["crescer","Crescer"],["brincar","Brincar"],["momentos","Momentos"],["calma","Calma"],["dicas","Dicas"],["familia","Família"]];
 function renderTabbar(){
   byId("tabbar").innerHTML=TABS.map(function(t){ return '<button data-a="tab" data-v="'+t[0]+'"'+(S.tab===t[0]?' aria-current="page"':'')+'><span class="pill">'+ic(t[0],20)+'</span><span class="l">'+t[1]+'</span></button>'; }).join("");
 }
 function render(){ renderTabbar(); renderTab(); if(S.sheet && LIVE_SHEETS[S.sheet]) renderSheet(); renderPaywall(); }
 function onData(){ render(); if(S.sheet==="sono" && !openSleep()) closeSheet(); }
 function renderTab(){ var fn=PAGES[S.tab]||PAGES.hoje; byId("app").innerHTML=fn(); tick();
-  if(S.tab==="dicas" && !WEATHER && !weatherBusy && !weatherTried){ weatherTried=true; loadWeather(); } }
+  if(S.tab==="dicas" && !WEATHER && !weatherBusy && !weatherTried){ weatherTried=true; loadWeather(); }
+  if(S.tab==="brincar"){ var mb=byId("atvM"), on=mb&&mb.querySelector('[aria-pressed="true"]'); if(on) mb.scrollLeft=on.offsetLeft-mb.clientWidth/2+on.offsetWidth/2; } }
 
 var ROLE_LBL={ "mãe":"Mãe","mae":"Mãe","pai":"Pai","avó":"Avó","avo":"Avó","avô":"Avô","babá":"Babá","baba":"Babá" };
 function roleLabel(role,name){ var r=ROLE_LBL[(role||"").toLowerCase()]; return r || name || ""; }
@@ -1869,6 +1897,138 @@ A.momPick=function(){ var i=byId("momPhoto"); if(i) i.click(); };
 A.momFeel=function(v){ if(!S.mom) return; momGrabText(); S.mom.feel= S.mom.feel===v? "" : v; renderSheet(); };
 A.momClearPhoto=function(){ if(!S.mom) return; momGrabText(); try{ if(S.mom.preview) URL.revokeObjectURL(S.mom.preview); }catch(e){} S.mom.file=null; S.mom.preview=null; renderSheet(); };
 A.momSafeClose=function(){ try{ localStorage.setItem("mamei.momSafe","1"); }catch(e){} renderTab(); };
+
+// ---------- atividades (0 a 12 meses) ----------
+// Brincadeiras simples por mês de vida, inspiradas na Cartilha de Desenvolvimento da SBP,
+// na campanha "Prescreva um Livro" (SBP) e na Caderneta da Criança (Ministério da Saúde).
+// Item: [id, emoji, título, área, como fazer, por que ajuda, minutos]
+var ATV_AREA={
+  corpo:["Corpo","c-pea"], fala:["Fala","c-lav"], mente:["Descoberta","c-but"], afeto:["Afeto","c-min"], sentidos:["Sentidos","c-lav"]
+};
+var ACTS=[
+  {m:0, label:"0 a 1 mês", tip:["😴","Sono seguro","Bebê dorme sempre de barriga pra cima, no berço sem travesseiro, protetor ou bichinhos. De bruços, só acordado e com você olhando."], items:[
+    ["a0a","🤱","Pele a pele","afeto","Deixe o bebê só de fralda deitado no seu peito, coberto com uma manta. Fiquem assim uns 15 a 30 minutos, sem pressa.","Acalma, ajuda a regular a temperatura e fortalece o vínculo. Vale pro pai também!",20],
+    ["a0b","👀","Conversa de pertinho","fala","Segure o bebê a uns 25 cm do seu rosto, que é a distância que ele enxerga melhor. Fale devagar, sorria e faça pausas como se ele fosse responder.","Seu rosto é o brinquedo favorito dele, e a sua voz é a base da linguagem.",5],
+    ["a0c","🐢","Bruços no seu peito","corpo","Deitado(a) meio reclinado(a), coloque o bebê de bruços sobre o seu peito, acordado. Comece com 1 a 3 minutos, algumas vezes por dia.","É o começo do tummy time: fortalece pescoço e costas, preparando pra sustentar a cabeça.",3],
+    ["a0d","🎵","Canção de ninar","sentidos","Cante baixinho enquanto embala no colo. Pode repetir sempre a mesma música, bebês adoram o que já conhecem.","Ritmo e voz acalmam e ajudam o cérebro a reconhecer padrões de som.",5]
+  ]},
+  {m:1, label:"1 a 2 meses", tip:["📵","Nada de telas","A SBP recomenda evitar telas (TV, celular, tablet) antes dos 2 anos. Seu rosto e sua voz ensinam muito mais."], items:[
+    ["a1a","🐢","Tummy time no tapete","corpo","Coloque o bebê de bruços num colchonete firme, acordado. Deite-se na frente dele, olho no olho. 3 a 5 minutos, várias vezes ao dia.","Fortalece pescoço, ombros e costas, e evita a cabeça achatada atrás.",5],
+    ["a1b","🪇","Siga o chocalho","sentidos","Com o bebê de costas, mostre um chocalho a uns 25 cm do rosto e mova devagar de um lado para o outro.","Treina os olhos a acompanhar objetos, um marco desta fase.",3],
+    ["a1c","🗣️","Imite os sons dele","fala","Quando ele fizer \"aaah\" ou \"guu\", repita o som, sorria e espere. Revezem como numa conversa.","Ele aprende que a comunicação é uma troca: eu falo, você responde.",5],
+    ["a1d","💆","Massagem pós-banho","afeto","Com as mãos mornas e um pouco de óleo vegetal, faça movimentos suaves nas pernas, braços e barriga (em círculos, no sentido do relógio).","Relaxa, ajuda com gases e é um momento de carinho e toque.",10]
+  ]},
+  {m:2, label:"2 a 3 meses", tip:["📖","Leia desde já","A SBP incentiva ler para o bebê desde o nascimento (campanha \"Prescreva um Livro\"). Não precisa entender: o importante é ouvir sua voz."], items:[
+    ["a2a","😊","Sorriso de volta","afeto","Quando ele sorrir, responda com um sorrisão e festa na voz. Depois sorria primeiro e espere ele responder.","O sorriso social está chegando: responder ensina que ele é ouvido.",3],
+    ["a2b","📚","Hora do livrinho","fala","Pegue um livro de pano ou com figuras grandes. Leia em voz alta, aponte e nomeie o que aparece. 5 minutinhos bastam.","Ouvir muitas palavras desde cedo amplia o vocabulário mais tarde.",5],
+    ["a2c","🧸","Bruços com brinquedo","corpo","No tummy time, coloque um brinquedo colorido um pouco à frente e acima dos olhos dele, para incentivar levantar a cabeça.","Ele começa a se apoiar nos antebraços e a olhar ao redor.",5],
+    ["a2d","🧶","Texturas diferentes","sentidos","Passe tecidos diferentes (algodão, pelúcia, toalha, cetim) nas mãozinhas e nos pés, contando o que é: \"esse é macio!\".","O tato é uma das primeiras formas de conhecer o mundo.",5]
+  ]},
+  {m:3, label:"3 a 4 meses", tip:["🐢","Bruços todo dia","Tummy time só com o bebê acordado e você por perto. Some pelo menos 30 minutos ao longo do dia, em sessões curtas."], items:[
+    ["a3a","🙌","Alcançar o brinquedo","corpo","Com o bebê de costas, segure um brinquedo leve ao alcance das mãos e deixe ele tentar pegar. Ajude se ele ficar frustrado.","Coordena olhos e mãos: ver, querer e alcançar.",5],
+    ["a3b","🔔","De onde vem o som?","sentidos","Balance um chocalho de um lado, fora do campo de visão, e espere ele virar a cabeça. Depois troque de lado.","Estimula a audição e a localizar sons.",3],
+    ["a3c","🪞","Quem é esse bebê?","mente","Segure o bebê em frente a um espelho (inquebrável) e pergunte \"quem é esse?\". Sorria e aponte vocês dois.","Ele adora rostos e começa a perceber o próprio corpo.",3],
+    ["a3d","🤸","Rolinho de toalha","corpo","No tummy time, coloque uma toalha enrolada embaixo do peito dele, com os braços pra frente.","Facilita apoiar nos antebraços e deixa o bruços mais gostoso.",5]
+  ]},
+  {m:4, label:"4 a 5 meses", tip:["🚫","Nada de andador","A SBP desaconselha o andador: ele causa acidentes e não ajuda a andar. Tempo livre no chão é o melhor treino."], items:[
+    ["a4a","🔄","Ajuda pra rolar","corpo","Com o bebê de costas, mostre um brinquedo de um lado. Se ele tentar virar, dê um empurrãozinho no quadril.","Rolar é o primeiro grande movimento sozinho.",5],
+    ["a4b","🦵","Pezinhos firmes","corpo","Segure o bebê pelo tronco, em pé no seu colo, e deixe ele empurrar com as pernas e \"pular\".","Fortalece pernas e ele adora a sensação.",3],
+    ["a4c","😆","Vou te pegar!","afeto","Aproxime as mãos devagar dizendo \"vou te pegaaaar\" e termine com cócegas leves na barriga. Repita.","Ele aprende a antecipar e solta as primeiras gargalhadas.",3],
+    ["a4d","👉","Livro de apontar","fala","Leia um livro com figuras simples, aponte cada uma e diga o nome e o som: \"o cachorro faz au-au!\".","Liga palavras a imagens, base para entender a fala.",5]
+  ]},
+  {m:5, label:"5 a 6 meses", tip:["🧩","Brinquedo seguro","Peças pequenas que cabem na boca são risco de engasgo. Prefira brinquedos grandes, laváveis e com selo do Inmetro."], items:[
+    ["a5a","🤲","De uma mão pra outra","corpo","Entregue um brinquedo na mão que já está ocupada. Ele vai tentar passar o primeiro para a outra mão.","Treina as duas mãos trabalhando juntas.",3],
+    ["a5b","🛋️","Sentadinho com apoio","corpo","Sente o bebê no chão com almofadas ao redor e brinquedos na frente. Fique sempre do lado.","Fortalece o tronco e prepara para sentar sozinho.",5],
+    ["a5c","🅱️","Ba-ba-ba","fala","Quando ele balbuciar, repita e acrescente sons novos: \"ba-ba\", \"ma-ma\", \"da-da\". Façam um duelo de sons.","O balbucio é o treino da fala de verdade.",5],
+    ["a5d","📸","Quem é quem","afeto","Mostre fotos da família e diga o nome de cada um: \"olha a vovó!\".","Ajuda a reconhecer as pessoas queridas.",3]
+  ]},
+  {m:6, label:"6 a 7 meses", tip:["🥕","Comida é descoberta","Aos 6 meses começa a introdução alimentar, mantendo o leite materno. Deixe ele tocar e explorar a comida: faz parte!"], items:[
+    ["a6a","🙈","Cadê? Achou!","mente","Cubra metade de um brinquedo com um paninho e pergunte \"cadê?\". Deixe ele puxar o pano e comemore.","Começa a entender que as coisas continuam existindo mesmo escondidas.",5],
+    ["a6b","🥁","Bandinha da cozinha","sentidos","Dê uma colher de pau e um pote de plástico para ele bater. Bata junto e mude o ritmo.","Causa e efeito: eu bato, faz barulho!",5],
+    ["a6c","👐","Dedo mindinho","fala","Cante \"Dedo mindinho, seu vizinho...\" tocando cada dedinho dele, e termine com cócegas.","Cantigas com gestos ensinam palavras e partes do corpo.",3],
+    ["a6d","🧺","Tempo livre no chão","corpo","Deixe o bebê num tapete limpo e seguro para rolar, girar e se arrastar à vontade, com brinquedos espalhados.","O chão é a academia do bebê: prepara para engatinhar.",15]
+  ]},
+  {m:7, label:"7 a 8 meses", tip:["🏠","Casa segura","Ele vai começar a se mexer muito. Proteja tomadas e quinas, tire fios do alcance e coloque portão na escada."], items:[
+    ["a7a","🫣","Esconde-achou","afeto","Cubra o seu rosto com um pano e pergunte \"cadê a mamãe/o papai?\". Tire o pano: \"achou!\". Depois deixe ele puxar.","Treina a ideia de que você volta, o que ajuda na ansiedade de separação.",3],
+    ["a7b","🫙","Tira e põe","mente","Dê um pote grande com blocos ou brinquedos grandes dentro. Mostre como tirar e colocar de volta.","Encher e esvaziar é uma das brincadeiras preferidas dessa fase.",5],
+    ["a7c","🧸","Vem pegar!","corpo","Coloque um brinquedo um pouco fora do alcance, no chão, e incentive ele a se arrastar até lá.","Motiva a se locomover: arrastar, girar e engatinhar.",5],
+    ["a7d","📣","Chamando pelo nome","fala","Chame o bebê pelo nome de lugares diferentes da sala e comemore quando ele olhar.","Ajuda a reconhecer o próprio nome.",3]
+  ]},
+  {m:8, label:"8 a 9 meses", tip:["🛁","Banho com atenção","Nunca deixe o bebê sozinho na banheira, nem por um segundo. Separe tudo antes de começar o banho."], items:[
+    ["a8a","⛰️","Circuito de almofadas","corpo","Espalhe almofadas e travesseiros no chão para ele engatinhar por cima e por entre eles, com você por perto.","Força, equilíbrio e coordenação no mesmo pacote.",10],
+    ["a8b","🤏","Pinça na refeição","corpo","Na hora de comer, ofereça pedacinhos macios (como banana ou batata cozida) para ele pegar com os dedinhos. Sempre sentado e com você olhando.","Treina o movimento de pinça (polegar e indicador).",10],
+    ["a8c","👋","Tchau e palmas","fala","Bata palmas e dê tchau em situações reais (quando alguém sai, quando acaba a música) e incentive ele a imitar.","Gestos vêm antes das palavras e são comunicação de verdade.",3],
+    ["a8d","💃","Dança no colo","afeto","Coloque uma música animada e dance com ele no colo, mudando o ritmo: devagar, rápido, parou!","Ritmo, equilíbrio e muita risada juntos.",5]
+  ]},
+  {m:9, label:"9 a 10 meses", tip:["💬","Narre o dia","Conte o que você está fazendo: \"agora vamos trocar a fralda\". Conversar muito é o melhor estímulo pra fala."], items:[
+    ["a9a","🛋️","Em pé no sofá","corpo","Coloque um brinquedo em cima do sofá para ele se apoiar e ficar em pé para alcançar. Fique atrás para proteger.","Fortalece as pernas e prepara para os primeiros passos.",5],
+    ["a9b","🔍","Escondeu tudo!","mente","Esconda um brinquedo inteiro embaixo de um pano, na frente dele, e pergunte \"cadê?\".","Ele já sabe procurar o que sumiu: é a memória funcionando.",5],
+    ["a9c","🥤","Copos de empilhar","mente","Dê copinhos de encaixe. Mostre como colocar um dentro do outro e como derrubar uma torre.","Tamanho, ordem e causa e efeito, tudo brincando.",10],
+    ["a9d","📖","Vira a página","fala","Use livros de papel grosso e deixe ele virar as páginas. Pergunte \"cadê o gato?\" e espere ele olhar ou apontar.","Ele participa da leitura e começa a entender palavras.",5]
+  ]},
+  {m:10, label:"10 a 11 meses", tip:["😴","Rotina ajuda","Horários parecidos para comer, brincar e dormir dão segurança ao bebê e facilitam as noites."], items:[
+    ["a10a","🦀","Passinho de lado","corpo","Espalhe brinquedos ao longo do sofá para ele andar de lado, segurando nos móveis.","A marcha com apoio é o treino para andar sozinho.",5],
+    ["a10b","⚽","Rola a bola","afeto","Sentem frente a frente com as pernas abertas e rolem uma bola de um para o outro.","Revezar a vez é o começo de brincar junto.",5],
+    ["a10c","👃","Cadê o nariz?","fala","Pergunte \"cadê o nariz?\" e aponte o seu e o dele. Faça com olhos, boca, mão e barriga.","Aprende partes do corpo e a seguir perguntas simples.",3],
+    ["a10d","🤝","Me dá, obrigado","afeto","Peça \"me dá a bola?\" com a mão aberta e agradeça com festa quando ele entregar. Depois devolva.","Troca, gentileza e compreensão de pedidos simples.",3]
+  ]},
+  {m:11, label:"11 a 12 meses", tip:["🌳","Brincar lá fora","Brincar ao ar livre, na grama, na areia ou no parque, faz bem pro corpo e pro humor. A natureza é um ótimo brinquedo."], items:[
+    ["a11a","📦","Empurra a caixa","corpo","Dê uma caixa de papelão firme (pode colocar livros dentro pra pesar) para ele empurrar andando.","Dá estabilidade para treinar os passos.",5],
+    ["a11b","🪣","Enche e esvazia","mente","Use um balde e bolas ou blocos grandes. Encham e despejem juntos, contando \"um, dois, três\".","Primeiras noções de dentro, fora, cheio e vazio.",5],
+    ["a11c","🗨️","Complete a palavra","fala","Quando ele disser \"bo\", responda \"bola! a bola vermelha\". Repita e amplie o que ele fala.","Ele ouve a palavra certa e mais palavras novas, sem correção chata.",3],
+    ["a11d","☎️","Faz de conta","mente","Finja falar num telefone de brinquedo, ou dê comida de mentirinha para um boneco, e convide ele a imitar.","O faz de conta é o começo da imaginação.",5]
+  ]},
+  {m:12, label:"12 meses", tip:["🩺","Consulta de 1 ano","Leve a caderneta na consulta de 12 meses: é hora de vacinas importantes e de conversar com o pediatra sobre o desenvolvimento."], items:[
+    ["a12a","🚶","Passos de mãos dadas","corpo","Segure as duas mãos do bebê e caminhem juntos pela casa. Depois tente com uma mão só.","Equilíbrio e confiança para andar sozinho.",5],
+    ["a12b","🧱","Torre de 2 blocos","mente","Mostre como colocar um bloco em cima do outro e deixe ele tentar (e derrubar, claro!).","Coordenação fina e paciência.",5],
+    ["a12c","🖍️","Primeiros rabiscos","sentidos","Dê um giz de cera grosso e uma folha grande presa na mesa. Rabisquem juntos. Sempre com você olhando.","Movimento de mão e punho e muita descoberta.",5],
+    ["a12d","🐄","Como faz o bicho?","fala","Num livro de animais, pergunte \"como faz a vaca?\" e faça o som. Espere ele tentar imitar.","Sons de bichos são as primeiras \"palavras\" de muitos bebês.",5]
+  ]}
+];
+function atvToday(ts){ if(!ts) return false; var a=new Date(ts), b=new Date(); return a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate(); }
+function atvAreaTag(k){ var a=ATV_AREA[k]||["",""]; return '<span class="atv-area '+a[1]+'">'+a[0]+'</span>'; }
+
+PAGES.brincar=function(){
+  var mo=monthsOldB(), has=mo!=null, cur=Math.min(12, has? mo : 0);
+  var sel= S.atvM!=null? S.atvM : cur, g=ACTS[sel], done=S.cfg.activities||{};
+  var html='<div><h1 class="pg-title">Atividades</h1><div class="pg-sub">'
+    +(has? (mo>12? "Brincadeiras do primeiro ano de "+esc(babyName())+"." : esc(babyName())+" está na fase de "+esc(ACTS[cur].label)+". Brincadeiras simples pra fazer juntos.")
+          : "Brincadeiras simples do nascimento ao 1º aniversário.")+'</div></div>';
+  if(!has) html+='<div class="card" style="gap:10px"><div class="muted" style="font-weight:600">Defina a data de nascimento pra gente mostrar as brincadeiras da fase certa.</div><button class="btn min" data-a="sheet" data-v="bebe">Definir nascimento</button></div>';
+
+  html+='<div class="atv-m" id="atvM">'+ACTS.map(function(x){
+    return '<button class="chip'+(has&&x.m===cur?" now":"")+'" data-a="atvM" data-v="'+x.m+'" aria-pressed="'+(x.m===sel)+'">'+(x.m===12?"1 ano":x.m+(x.m===1?" mês":" meses"))+'</button>'; }).join("")+'</div>';
+
+  // brincadeira do dia: muda todo dia, dentro da fase escolhida
+  var n=new Date(), seed=n.getFullYear()*372+n.getMonth()*31+n.getDate(), it=g.items[seed%g.items.length], itDone=atvToday(done[it[0]]);
+  html+='<div class="atv-hero"><div class="k">'+(sel===cur? "Brincadeira do dia" : "Sugestão · "+esc(g.label))+'</div>'
+    +'<div class="h"><span class="e">'+it[1]+'</span><span class="t">'+esc(it[2])+'</span></div>'
+    +'<div class="x">'+esc(it[4])+'</div>'
+    +'<div class="cap" style="color:#2B2633;font-weight:700;opacity:.75">'+atvAreaTag(it[3])+'⏱ '+it[6]+' min</div>'
+    +'<button class="btn'+(itDone?" ok":"")+'" data-a="atvDone" data-v="'+it[0]+'">'+(itDone? "✓ Fizemos hoje" : "Fizemos hoje!")+'</button></div>';
+
+  var cnt=g.items.filter(function(x){ return done[x[0]]; }).length;
+  html+='<div class="card" style="gap:8px"><div class="between"><div class="card-t">Brincadeiras · '+esc(g.label)+'</div><div class="cap" style="font-size:13px;font-weight:800">'+cnt+' de '+g.items.length+'</div></div>'
+    +'<div class="atv-bar"><i style="width:'+Math.round(cnt/g.items.length*100)+'%"></i></div></div>';
+
+  g.items.forEach(function(x){
+    var open=S.atvOpen===x[0], t=done[x[0]], today=atvToday(t);
+    html+='<div class="atv"><button class="hd" data-a="atvOpen" data-v="'+x[0]+'" aria-expanded="'+open+'"><span class="sq '+(ATV_AREA[x[3]]||["","c-lav"])[1]+'">'+x[1]+'</span>'
+      +'<span class="b"><span class="t">'+esc(x[2])+'</span><span class="s">'+atvAreaTag(x[3])+'⏱ '+x[6]+' min</span></span>'
+      +(t? '<span class="ok">'+(today? "hoje ✓" : dmy(t)+" ✓")+'</span>' : '<span class="muted">'+(open?"▴":"▾")+'</span>')+'</button>'
+      +(open? '<div class="bd"><div>'+esc(x[4])+'</div><div class="why">💡 '+esc(x[5])+'</div>'
+        +'<button class="btn '+(today?"gray":"min")+'" data-a="atvDone" data-v="'+x[0]+'">'+(today? "Desmarcar de hoje" : "Fizemos hoje!")+'</button></div>' : '')
+      +'</div>';
+  });
+
+  html+='<div class="card" style="flex-direction:row;gap:12px;align-items:flex-start;padding:14px"><span style="font-size:24px">'+g.tip[0]+'</span><span class="col" style="gap:4px"><span style="font-weight:900">'+esc(g.tip[1])+'</span><span style="font-weight:600;line-height:1.5">'+esc(g.tip[2])+'</span></span></div>';
+  html+='<div class="cap" style="font-weight:600;padding:4px 2px;line-height:1.5">Brincadeiras inspiradas nas orientações da Sociedade Brasileira de Pediatria (SBP) e na Caderneta da Criança. Cada bebê tem seu ritmo: se ele não curtir hoje, tente outro dia. Na dúvida sobre o desenvolvimento, converse com o pediatra.</div>';
+  return '<div class="pg" style="gap:12px">'+html+'</div>';
+};
+A.atvM=function(v){ S.atvM=+v; S.atvOpen=null; renderTab(); };
+A.atvOpen=function(v){ S.atvOpen= S.atvOpen===v? null : v; renderTab(); };
+A.atvDone=function(id){ var t=(S.cfg.activities||{})[id]; if(atvToday(t)){ setMapKey("activities",id,null); return; } setMapKey("activities",id,Date.now()); toast("Boa! Brincadeira registrada 🎉"); };
+
 A.verMomento=function(v){ openSheet("verMomento",{ id:v }); };
 A.saveMomento=function(){
   if(S.mode!=="sync"){ toast("O diário precisa estar sincronizado."); return; }
