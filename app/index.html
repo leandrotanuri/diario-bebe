@@ -120,8 +120,8 @@
   .tabbar button[aria-current="page"]{color:var(--lavInk)}
   .tabbar button[aria-current="page"] .pill{background:var(--lav)}
   .tabbar span.l{font-size:10px; letter-spacing:-.2px}
-  .tabbar button{min-width:0} .tabbar .pill{width:40px}
-  @media (max-width:400px){ .tabbar{width:calc(100% - 14px); padding:0 2px} .tabbar span.l{font-size:9px; letter-spacing:-.4px; white-space:nowrap} .tabbar .pill{width:34px} }
+  .tabbar button{min-width:0; flex:1 1 auto} .tabbar span.l{white-space:nowrap}
+  @media (max-width:400px){ .tabbar{padding:0 3px} .tabbar .pill{width:40px} .tabbar span.l{font-size:9.5px; letter-spacing:-.3px} }
   /* ---------- atividades ---------- */
   .atv-m{display:flex; gap:6px; overflow-x:auto; padding:2px 2px 6px; margin:0 -2px; scrollbar-width:none}
   .atv-m::-webkit-scrollbar{display:none}
@@ -619,7 +619,6 @@ function ic(n,sz){ sz=sz||22; var p='';
     case "pause": p='<rect x="6.5" y="5" width="4" height="14" rx="1.5" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1.5" fill="currentColor" stroke="none"/>'; break;
     case "check": p='<path d="M5 12.5l4.5 4.5L19 7.5" stroke-width="3"/>'; break;
     case "share": p='<path d="M12 4v11M7.5 8.5L12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>'; break;
-    case "brincar": p='<rect x="3.5" y="13" width="7.5" height="7.5" rx="1.8"/><rect x="13" y="13" width="7.5" height="7.5" rx="1.8"/><rect x="8.25" y="3.5" width="7.5" height="7.5" rx="1.8"/>'; break;
     case "momentos": p='<rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="8.5" cy="10" r="1.6"/><path d="M3 17l4.5-4 3.5 3 3.5-3.5L21 16"/>'; break;
   }
   return '<svg width="'+sz+'" height="'+sz+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
@@ -1042,9 +1041,10 @@ function liveOpen(){ return S.sheet==="sono"? openSleep() : S.sheet==="feed" && 
 /* =====================================================================
    Páginas
    ===================================================================== */
-var TABS=[["hoje","Hoje"],["diario","Diário"],["crescer","Crescer"],["brincar","Brincar"],["momentos","Momentos"],["calma","Calma"],["dicas","Dicas"],["familia","Família"]];
+var TABS=[["hoje","Hoje"],["diario","Diário"],["crescer","Crescer"],["momentos","Momentos"],["calma","Calma"],["dicas","Dicas"],["familia","Família"]];
 function renderTabbar(){
-  byId("tabbar").innerHTML=TABS.map(function(t){ return '<button data-a="tab" data-v="'+t[0]+'"'+(S.tab===t[0]?' aria-current="page"':'')+'><span class="pill">'+ic(t[0],20)+'</span><span class="l">'+t[1]+'</span></button>'; }).join("");
+  var curT= S.tab==="brincar"? "hoje" : S.tab;
+  byId("tabbar").innerHTML=TABS.map(function(t){ return '<button data-a="tab" data-v="'+t[0]+'"'+(curT===t[0]?' aria-current="page"':'')+'><span class="pill">'+ic(t[0],20)+'</span><span class="l">'+t[1]+'</span></button>'; }).join("");
 }
 function render(){ renderTabbar(); renderTab(); if(S.sheet && LIVE_SHEETS[S.sheet]) renderSheet(); renderPaywall(); }
 function onData(){ render(); if(S.sheet==="sono" && !openSleep()) closeSheet(); }
@@ -1110,14 +1110,14 @@ PAGES.hoje=function(){
 
   html+=predictCard(now,f,sl);
 
-  var ns2=nextSide(), vd=vitDToday(), tt=tummyMinToday();
+  var ns2=nextSide(), vd=vitDToday(), at=atvDoneToday();
   html+='<div class="col" style="gap:10px"><div class="acts">'
     +act("peito", "Peito", f? (hasSides(f)? (f.run? "mamando · lado "+f.run : "mamada pausada") : "mamando agora") : (lastPeitoEnd()? "último: "+sideName(lastPeitoEnd()) : "iniciar no peito"), 'data-a="feedMode" data-v="peito"')
     +act("mamadeira","Mamadeira","registrar ml",'data-a="feedMode" data-v="mamadeira"')
     +act("sono", sl?"Acordou":"Dormir", sl?"encerrar sono":"iniciar sono", sl?'data-a="wake"':'data-a="startSleep"')
     +act("fralda","Fralda","xixi ou cocô",'data-a="sheet" data-v="fralda"')
     +'</div><div class="minis"><button class="mini press'+(vd?' done':'')+'" data-a="vitD"><span class="e">☀️</span>'+(vd?'Vit. D ✓':'Vitamina D')+'</button>'
-    +'<button class="mini press'+(tt?' done':'')+'" data-a="sheet" data-v="tummy"><span class="e">💪</span>'+(tt?'Tummy · '+tt+' min':'Tummy time')+'</button>'
+    +'<button class="mini press'+(at?' done':'')+'" data-a="openAtv"><span class="e">🧸</span>'+(at?'Atividades · '+at:'Atividades')+'</button>'
     +'<button class="mini press" data-a="sheet" data-v="nota"><span class="e">📝</span>Anotar</button>'
     +'<button class="mini press" data-a="sheet" data-v="medidas"><span class="e">⚖️</span>Medidas</button></div></div>';
 
@@ -1991,7 +1991,8 @@ function atvAreaTag(k){ var a=ATV_AREA[k]||["",""]; return '<span class="atv-are
 PAGES.brincar=function(){
   var mo=monthsOldB(), has=mo!=null, cur=Math.min(12, has? mo : 0);
   var sel= S.atvM!=null? S.atvM : cur, g=ACTS[sel], done=S.cfg.activities||{};
-  var html='<div><h1 class="pg-title">Atividades</h1><div class="pg-sub">'
+  var tt=tummyMinToday();
+  var html='<button class="link" data-a="tab" data-v="hoje" style="align-self:flex-start;font-size:15px">‹ Hoje</button><div><h1 class="pg-title">Atividades</h1><div class="pg-sub">'
     +(has? (mo>12? "Brincadeiras do primeiro ano de "+esc(babyName())+"." : esc(babyName())+" está na fase de "+esc(ACTS[cur].label)+". Brincadeiras simples pra fazer juntos.")
           : "Brincadeiras simples do nascimento ao 1º aniversário.")+'</div></div>';
   if(!has) html+='<div class="card" style="gap:10px"><div class="muted" style="font-weight:600">Defina a data de nascimento pra gente mostrar as brincadeiras da fase certa.</div><button class="btn min" data-a="sheet" data-v="bebe">Definir nascimento</button></div>';
@@ -2021,10 +2022,13 @@ PAGES.brincar=function(){
       +'</div>';
   });
 
+  html+='<button class="mini press'+(tt?' done':'')+'" data-a="sheet" data-v="tummy" style="width:100%;padding:14px"><span class="e">💪</span>'+(tt?'Tummy time hoje · '+tt+' min · registrar mais':'Registrar tummy time')+'</button>';
   html+='<div class="card" style="flex-direction:row;gap:12px;align-items:flex-start;padding:14px"><span style="font-size:24px">'+g.tip[0]+'</span><span class="col" style="gap:4px"><span style="font-weight:900">'+esc(g.tip[1])+'</span><span style="font-weight:600;line-height:1.5">'+esc(g.tip[2])+'</span></span></div>';
   html+='<div class="cap" style="font-weight:600;padding:4px 2px;line-height:1.5">Brincadeiras inspiradas nas orientações da Sociedade Brasileira de Pediatria (SBP) e na Caderneta da Criança. Cada bebê tem seu ritmo: se ele não curtir hoje, tente outro dia. Na dúvida sobre o desenvolvimento, converse com o pediatra.</div>';
   return '<div class="pg" style="gap:12px">'+html+'</div>';
 };
+function atvDoneToday(){ var d=S.cfg.activities||{}, n=0; for(var k in d){ if(atvToday(d[k])) n++; } return n; }
+A.openAtv=function(){ S.tab="brincar"; S.atvM=null; S.atvOpen=null; render(); window.scrollTo(0,0); };
 A.atvM=function(v){ S.atvM=+v; S.atvOpen=null; renderTab(); };
 A.atvOpen=function(v){ S.atvOpen= S.atvOpen===v? null : v; renderTab(); };
 A.atvDone=function(id){ var t=(S.cfg.activities||{})[id]; if(atvToday(t)){ setMapKey("activities",id,null); return; } setMapKey("activities",id,Date.now()); toast("Boa! Brincadeira registrada 🎉"); };
